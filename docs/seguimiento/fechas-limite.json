@@ -25,6 +25,18 @@
     { "issue": 24, "id": "VID-1", "hours": 2, "due": "2026-10-28" },
     { "issue": 25, "id": "AGE-8", "hours": 3, "due": "2026-10-28" },
     { "issue": 26, "id": "DEM-1", "hours": 1, "due": "2026-10-29" },
-    { "issue": 27, "id": "INT-1", "hours": 2, "due": "2026-10-29" }
+    { "issue": 27, "id": "INT-1", "hours": 2, "due": "2026-10-29" },
+    { "issue": 66, "id": "FIN-1", "hours": 3, "due": "2026-12-01" },
+    { "issue": 67, "id": "FIN-2", "hours": 4, "due": "2026-12-04" },
+    { "issue": 68, "id": "FIN-3", "hours": 5, "due": "2026-12-04" },
+    { "issue": 69, "id": "FIN-4", "hours": 4, "due": "2026-12-04" },
+    { "issue": 70, "id": "FIN-5", "hours": 5, "due": "2026-12-04" },
+    { "issue": 71, "id": "FIN-6", "hours": 4, "due": "2026-12-04" },
+    { "issue": 72, "id": "FIN-7", "hours": 4, "due": "2026-12-01" },
+    { "issue": 73, "id": "FIN-8", "hours": 3, "due": "2026-12-02" },
+    { "issue": 74, "id": "FIN-9", "hours": 2, "due": "2026-12-04" },
+    { "issue": 75, "id": "FIN-10", "hours": 6, "due": "2026-12-05" },
+    { "issue": 76, "id": "FIN-11", "hours": 2, "due": "2026-12-06" },
+    { "issue": 77, "id": "FIN-12", "hours": 1, "due": "2026-12-04" }
   ]
 }

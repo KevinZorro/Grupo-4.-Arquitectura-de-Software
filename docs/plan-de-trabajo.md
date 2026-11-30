@@ -570,3 +570,28 @@ quien se atrase; Wilhen tiene menos porque ya carga 4 h de coordinación.
 | Autenticación | JWT propio con roles | Basta para cuatro roles y no suma otro servidor que operar | Keycloak, que pesa demasiado para cinco semanas |
 | Terceros | Simuladores propios de pasarela, video y laboratorio, y correo a Mailpit | Permiten provocar fallas en la demo sin depender de cuentas externas | Sandbox de una pasarela real, como ítem Podría |
 | Idempotencia de los adaptadores | Tabla de mensajes procesados en un esquema propio de cada adaptador dentro del PostgreSQL del núcleo | Cumple el ADR-001 sin otra base que operar y sin que un módulo lea las tablas de otro | Una base por adaptador |
+
+## 12. Examen final: el contrato del caso (30 de noviembre a 6 de diciembre)
+
+El contrato de las operaciones del paciente está en `docs/openapi.yaml` (FIN-1). Cada integrante implementa una parte del
+backend contra él; cada tarea tiene su issue con el qué, el cómo, los criterios de aceptación, las pruebas y las trampas.
+
+| Orden | ID | Tarea | Responsable | Revisa | Depende de | Issue | Listo |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | AGE-1 | Fusionar el modelo de cita y la reserva (PR #35) | Wilhen | Angel | — | #17 | 1 dic |
+| 1 | PAG-2 | Fusionar el inicio de pago (PR #40) | Angel | Wilhen | AGE-1 | #21 | 1 dic |
+| — | FIN-1 | Contrato `docs/openapi.yaml` | Kevin | Wilhen | — | #66 | 1 dic |
+| 2 | FIN-7 | Errores en Problem Details y ayudante de RN-2 | Kevin | Javier | AGE-1 | #72 | 1 dic |
+| 2 | FIN-5 | Motivo de cancelación, mis citas y vencimiento de la retención (RN-1) | Juan Camilo | Nefer | AGE-1 | #70 | 4 dic |
+| 3 | FIN-2 | `GET /disponibilidad` con cursor | Wilhen | Juan Camilo | AGE-1 | #67 | 4 dic |
+| 3 | FIN-3 | `POST /citas` conectado a pagos | Angel | Wilhen | AGE-1, PAG-2, FIN-7 | #68 | 4 dic |
+| 3 | FIN-4 | `GET /citas/{idCita}` con RN-2 y validación del contrato | Javier | Kevin | FIN-5, FIN-7 | #69 | 4 dic |
+| 3 | FIN-6 | `POST /citas/{idCita}/cancelacion` | Nefer | Juan Camilo | FIN-5, FIN-7 | #71 | 4 dic |
+| — | FIN-8 | Prueba de contrato (`docs/prueba-contrato.md`) | Juan Camilo | Javier | FIN-1 | #73 | 2 dic |
+| — | FIN-12 | Captura del contrato en Swagger Editor | Javier | Juan Camilo | FIN-8 | #77 | 4 dic |
+| — | FIN-9 | Cierre (`docs/cierre.md`) | Kevin | Wilhen | — | #74 | 4 dic |
+| — | FIN-10 | Video de máximo 8 minutos | Nefer | Kevin | FIN-8, FIN-9, FIN-12 | #75 | 5 dic |
+| — | FIN-11 | README y entrega en Moodle | Kevin | Todos | Todo | #76 | 6 dic |
+
+El jueves 3 es el examen escrito, así que el código queda en PR el miércoles 2 y se fusiona el viernes 4. Las mismas
+fechas están en `docs/seguimiento/fechas-limite.json`.
