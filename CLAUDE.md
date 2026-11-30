@@ -31,6 +31,8 @@ videoconsulta e historia clínica bajo reserva legal para una red de 12 IPS. Sei
 - `docs/flujo-agendar-cita-virtual.md` y `docs/diagramas/`: flujo de 6 pasos, secuencia y estados de la cita.
 - `docs/contenedores.dsl` y `docs/contenedores.png`: vista C4 de contenedores (Structurizr DSL).
 - `docs/plan-de-trabajo.md`: RF, RNF, estimación, cronograma, reparto por persona y contratos del sprint 1.
+- `docs/openapi.yaml`: contrato OpenAPI 3.1 del examen final (cinco operaciones del paciente). Manda sobre el borrador
+  del plan §7.5: `GET /franjas` pasó a `GET /disponibilidad`, con cursor.
 - Código propuesto: `apps/<aplicación>` y `packages/eventos` (plan §7.5).
 - `apps/core/`: núcleo NestJS (el plan lo llama `apps/nucleo`). Un módulo por dominio en `src/<módulo>/` y sus modelos en
   `prisma/schema/<módulo>.prisma`. Guía, usuarios semilla y recetas en `apps/core/README.md`.
