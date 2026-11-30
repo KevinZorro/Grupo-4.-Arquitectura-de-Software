@@ -4,6 +4,7 @@ import { CitasService } from './citas.service';
 import { EstadoCitasService } from './estado-citas.service';
 import { FranjasController } from './franjas.controller';
 import { FranjasService } from './franjas.service';
+import { VencimientoRetencionesService } from './vencimiento-retenciones.service';
 
 /**
  * Scheduling: sedes, especialidades, profesionales, franjas and citas (tasks AGE-*).
@@ -15,7 +16,7 @@ import { FranjasService } from './franjas.service';
  */
 @Module({
   controllers: [FranjasController, CitasController],
-  providers: [FranjasService, CitasService, EstadoCitasService],
-  exports: [EstadoCitasService],
+  providers: [FranjasService, CitasService, EstadoCitasService, VencimientoRetencionesService],
+  exports: [EstadoCitasService, VencimientoRetencionesService],
 })
 export class AgendaModule {}
