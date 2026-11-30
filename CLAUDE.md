@@ -36,6 +36,8 @@ videoconsulta e historia clínica bajo reserva legal para una red de 12 IPS. Sei
 - Código propuesto: `apps/<aplicación>` y `packages/eventos` (plan §7.5).
 - `apps/core/`: núcleo NestJS (el plan lo llama `apps/nucleo`). Un módulo por dominio en `src/<módulo>/` y sus modelos en
   `prisma/schema/<módulo>.prisma`. Guía, usuarios semilla y recetas en `apps/core/README.md`.
+- `apps/core/src/problemas/`: errores (infraestructura). Se lanza `new ProblemaHttp('<slug>', detalle)` con un tipo de
+  `docs/openapi.yaml` y `ProblemasFilter` responde Problem Details; RN-2 se aplica con `citaDelPaciente` (404, nunca 403).
 - `apps/core/src/bandeja-salida/`: bandeja de salida (infraestructura, tabla `evento_saliente`). Los módulos guardan
   eventos con `BandejaSalidaService.encolar(tx, { clave, datos })` y el publicador los envía a RabbitMQ.
 - `escenario/`: prototipo en JavaScript puro del camino de EC-01 (segundo previo, ADR-003), fuera de los workspaces y sin
