@@ -2,7 +2,6 @@ import {
   BadRequestException,
   Body,
   Controller,
-  ForbiddenException,
   Get,
   Headers,
   Post,
@@ -23,6 +22,7 @@ import {
 import { z } from 'zod';
 import { Modalidad } from '../generated/prisma/enums';
 import { UsuarioActual, type UsuarioAutenticado } from '../identidad';
+import { ProblemaHttp } from '../problemas';
 import {
   CitasService,
   reservaSchema,
@@ -43,7 +43,7 @@ const reservarSchema = z.strictObject({
 /** Only a patient books and owns citas; the other roles reach them through their own routes. */
 function pacienteDe(usuario: UsuarioAutenticado): string {
   if (!usuario.pacienteId) {
-    throw new ForbiddenException('Solo un paciente tiene citas propias');
+    throw new ProblemaHttp('solo-pacientes', 'El usuario que llama no es un paciente.');
   }
   return usuario.pacienteId;
 }

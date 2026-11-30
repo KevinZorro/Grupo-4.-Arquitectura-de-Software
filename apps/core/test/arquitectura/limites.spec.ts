@@ -27,7 +27,7 @@ const MODULOS = ['agenda', 'autorizacion', 'historia', 'identidad', 'pagos'] as 
  * Folders under src/ that belong to no domain: they serve every module. One with tables keeps
  * them in a prisma/schema/<name>.prisma of its own, which the domain modules may not query.
  */
-const INFRAESTRUCTURA = ['bandeja-salida', 'config', 'generated', 'health', 'prisma'];
+const INFRAESTRUCTURA = ['bandeja-salida', 'config', 'generated', 'health', 'prisma', 'problemas'];
 
 function listar(carpeta: string, extension: string): string[] {
   return readdirSync(carpeta).flatMap((nombre) => {
