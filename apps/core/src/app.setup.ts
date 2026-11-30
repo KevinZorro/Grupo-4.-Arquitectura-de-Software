@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { AppConfig } from './config/app-config';
 import { isDevHeaderEnabled, isSwaggerEnabled } from './config/env';
 import { CABECERA_USUARIO_DEV } from './identidad';
+import { ProblemasFilter } from './problemas';
 import { setupSwagger } from './swagger';
 
 export const API_PREFIX = 'api/v1';
@@ -21,6 +22,8 @@ export function configureApp(app: INestApplication): void {
   app.setGlobalPrefix(API_PREFIX, { exclude: UNPREFIXED_ROUTES });
   // Validates every @Body, @Query and @Param that declares a zod `schema`.
   app.useGlobalPipes(new StandardSchemaValidationPipe());
+  // Every error leaves as Problem Details (docs/openapi.yaml).
+  app.useGlobalFilters(new ProblemasFilter());
 
   const nodeEnv = config.get('NODE_ENV', { infer: true });
   const origins = config.get('CORS_ORIGINS', { infer: true });

@@ -32,13 +32,13 @@ describe('núcleo en producción (e2e)', () => {
       .set(CABECERA_USUARIO_DEV, USUARIOS[0].correo)
       .expect(401);
 
-    expect(response.body.message).toBe('No autenticado');
+    expect(response.body.detail).toBe('No autenticado');
   });
 
   it('answers the same without the header, so the header is not advertised', async () => {
     const response = await request(app.getHttpServer()).get('/api/v1/protegido').expect(401);
 
-    expect(response.body.message).toBe('No autenticado');
+    expect(response.body.detail).toBe('No autenticado');
   });
 
   it('keeps the health probe open', async () => {

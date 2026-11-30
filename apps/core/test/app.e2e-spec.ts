@@ -61,7 +61,7 @@ describe('núcleo (e2e)', () => {
     it('answers 400 and names the field that does not match', async () => {
       const response = await enviar({ ...valido, franjaId: 'no-es-un-uuid' }).expect(400);
 
-      expect(JSON.stringify(response.body.message)).toContain('franjaId');
+      expect(JSON.stringify(response.body.errores)).toContain('franjaId');
     });
 
     it('answers 400 when a field is missing', async () => {

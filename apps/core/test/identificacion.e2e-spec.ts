@@ -35,7 +35,7 @@ describe('identificación de desarrollo (e2e)', () => {
   it('denies a route that is not @Publico() when nobody identifies', async () => {
     const response = await protegido().expect(401);
 
-    expect(response.body.message).toContain(CABECERA_USUARIO_DEV);
+    expect(response.body.detail).toContain(CABECERA_USUARIO_DEV);
   });
 
   it('denies a correo that is not a seeded user', async () => {
