@@ -20,6 +20,7 @@ Nefer Sneyder Rojas Porras · Kevin David Zorro Hernández · Juan Camilo Uribe 
 | `docs/adr/ADR-003-autorizacion-por-vinculo.md` | ADR-003: autorización por vínculo asistencial (táctica de EC-01), con su costo medido | Kevin Zorro y Juan Camilo Uribe |
 | `docs/plan-de-trabajo.md` · `docs/img/cronograma.png` | Plan de trabajo: RF y RNF detallados, tamaño y estimación, capacidad del equipo, cronograma del semestre y reparto por persona del avance del 30 de octubre | Kevin Zorro |
 | `docs/reunion-de-arranque.md` | Lo que se aprueba en la reunión de arranque del sprint 1: decisiones técnicas, contratos y reparto | Kevin Zorro |
+| `docs/openapi.yaml` | Examen final: contrato OpenAPI 3.1 de las cinco operaciones del paciente (disponibilidad, reserva idempotente, consulta, mis citas y cancelación), con las reglas de negocio RN-1 y RN-2 | Kevin Zorro |
 | `packages/eventos/README.md` | Uso del paquete de eventos: contratos, topología de colas, publicador y consumidor idempotente, con ejemplos para los adaptadores | Nefer Rojas |
 | `apps/core/README.md` | Núcleo asistencial: cómo arrancarlo, usuarios semilla y cabecera de desarrollo, módulos y tablas, y reglas para agregar un módulo | Kevin Zorro |
 

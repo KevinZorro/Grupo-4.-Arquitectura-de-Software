@@ -441,6 +441,9 @@ eventos alimentados por un publicador de prueba, y el retraso se presenta junto 
 
 ### 7.5 Contratos y estructura para trabajar en paralelo
 
+> Desde el examen final, el contrato de las operaciones del paciente es `docs/openapi.yaml`. Si esta sección lo
+> contradice (por ejemplo, `GET /franjas` ahora es `GET /disponibilidad`), manda el YAML.
+
 Esta propuesta permite que nadie tenga que esperar a otra persona desde el sábado; la reunión de arranque la aprueba o
 la ajusta.
 

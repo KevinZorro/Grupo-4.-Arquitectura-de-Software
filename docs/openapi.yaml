@@ -1,0 +1,871 @@
+openapi: 3.1.0
+
+info:
+  title: Citas y telemedicina · Núcleo asistencial (Grupo 4)
+  version: 1.0.0
+  summary: Lo que el paciente hace con sus citas, desde buscar un hueco hasta cancelarla.
+  description: |
+    Contrato de las operaciones que usa el **paciente** para conseguir y gestionar su cita en la red de 12 IPS
+    del caso 4: 3.500 citas diarias entre 350 profesionales, en jornada de 6:00 a 20:00.
+
+    ## Flujo
+    1. `GET /disponibilidad`: el paciente busca una franja libre.
+    2. `POST /citas`: la reserva. Una cita presencial queda CONFIRMADA. Una virtual queda PENDIENTE_PAGO, con la
+       franja retenida 15 minutos y un enlace de pago (RN-1).
+    3. El paciente paga en la pasarela, fuera de esta API. El resultado llega al núcleo por un webhook firmado que
+       no hace parte de este contrato (ADR-001).
+    4. `GET /citas/{idCita}`: al volver de la pasarela, el paciente ve si la cita quedó CONFIRMADA o CANCELADA.
+    5. `GET /citas/mias` muestra todas sus citas y `POST /citas/{idCita}/cancelacion` cancela una.
+
+    ## Reglas de negocio
+    - **RN-1 · Retención de 15 minutos para pagar**, en `POST /citas`.
+    - **RN-2 · Una cita solo existe para su paciente**, en `GET /citas/{idCita}` y `POST /citas/{idCita}/cancelacion`.
+
+    ## Convenciones
+    - Los instantes van en UTC, ISO 8601 con `Z`. El parámetro `fecha` es un día de calendario en Colombia
+      (UTC−5): la franja de las 8:00 viaja como `13:00Z`.
+    - Los identificadores son UUID.
+    - Todos los errores usan Problem Details (RFC 9457, `application/problem+json`), con un `type` estable por
+      problema.
+    - Ningún campo es texto libre, para que por esta API no entre información clínica (ADR-001).
+
+    ## Fuera de este contrato
+    El webhook de la pasarela (`POST /pagos/webhook`), los eventos `CitaConfirmada` y `CitaCancelada` del broker,
+    la agenda del profesional y la historia clínica.
+
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Núcleo en desarrollo (`npm run start:dev -w @citas/core`)
+
+tags:
+  - name: disponibilidad
+    description: Franjas que se pueden reservar ahora. Es un recurso calculado, no una tabla.
+  - name: citas
+    description: La cita del paciente y lo que le pasa, de la reserva a la cancelación.
+
+security:
+  - tokenPaciente: []
+  - usuarioDev: []
+
+paths:
+  /disponibilidad:
+    get:
+      tags: [disponibilidad]
+      operationId: consultarDisponibilidad
+      summary: Buscar franjas libres
+      description: |
+        Devuelve las franjas que el paciente puede reservar ahora, de la más próxima a la más lejana. Todas caen
+        en la jornada de 6:00 a 20:00, hora de Colombia.
+
+        **No es una tabla.** No existe una tabla de disponibilidad: el núcleo la calcula en cada consulta a partir
+        de las franjas de la agenda y quita las que ya empezaron, las que tienen una cita CONFIRMADA o
+        PENDIENTE_PAGO y las de sedes o profesionales inactivos. Por eso la respuesta trae `consultadaEn`: es una
+        foto. Si otro paciente toma la franja después, `POST /citas` responde 409.
+
+        **Paginación por cursor.** Pida hasta `limite` franjas (máximo 100). Si `siguiente` no es null, envíelo
+        como `cursor`, con los mismos filtros, para pedir la página siguiente. A diferencia de las páginas
+        numeradas, el cursor no salta ni repite franjas aunque la disponibilidad cambie entre una página y otra.
+      parameters:
+        - name: especialidadId
+          in: query
+          description: Solo franjas de profesionales de esta especialidad.
+          schema:
+            $ref: '#/components/schemas/Uuid'
+        - name: sedeId
+          in: query
+          description: Solo franjas de esta sede.
+          schema:
+            $ref: '#/components/schemas/Uuid'
+        - name: profesionalId
+          in: query
+          description: Solo franjas de este profesional.
+          schema:
+            $ref: '#/components/schemas/Uuid'
+        - name: modalidad
+          in: query
+          description: Solo franjas de esta modalidad.
+          schema:
+            $ref: '#/components/schemas/Modalidad'
+        - name: fecha
+          in: query
+          description: Día de calendario en Colombia, AAAA-MM-DD. Sin fecha, busca desde ahora en adelante.
+          schema:
+            type: string
+            format: date
+            examples: ['2026-12-07']
+        - name: limite
+          in: query
+          description: Cuántas franjas devolver como máximo en esta página.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: cursor
+          in: query
+          description: El valor de `siguiente` de la página anterior. Es opaco, no lo construya ni lo modifique.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Una página de franjas libres, calculada en `consultadaEn`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Disponibilidad'
+              examples:
+                conMasPaginas:
+                  summary: Dos franjas y una página siguiente
+                  value:
+                    consultadaEn: '2026-12-04T14:02:11.000Z'
+                    franjas:
+                      - id: 01937a5e-8c2b-7f3a-9d41-2b6c8e1f4a70
+                        modalidad: VIRTUAL
+                        iniciaEn: '2026-12-07T13:00:00.000Z'
+                        terminaEn: '2026-12-07T13:30:00.000Z'
+                        sede:
+                          id: 0193119c-3a10-7c41-8e2f-6b1d9a0c5e21
+                          nombre: IPS Cúcuta Centro
+                          ciudad: Cúcuta
+                        profesional:
+                          id: 0193119c-3a2b-7d02-9f4e-1c8b7a6d5e30
+                          nombre: Natalia Patricia Ramírez Barrera
+                        especialidad:
+                          id: 0193119c-3a05-7a13-b2c4-9d8e7f6a5b14
+                          nombre: Ginecología y obstetricia
+                      - id: 01937a5e-8c2b-7f3a-9d41-2b6c8e1f4a71
+                        modalidad: PRESENCIAL
+                        iniciaEn: '2026-12-07T13:30:00.000Z'
+                        terminaEn: '2026-12-07T14:00:00.000Z'
+                        sede:
+                          id: 0193119c-3a10-7c41-8e2f-6b1d9a0c5e21
+                          nombre: IPS Cúcuta Centro
+                          ciudad: Cúcuta
+                        profesional:
+                          id: 0193119c-3a2b-7d02-9f4e-1c8b7a6d5e30
+                          nombre: Natalia Patricia Ramírez Barrera
+                        especialidad:
+                          id: 0193119c-3a05-7a13-b2c4-9d8e7f6a5b14
+                          nombre: Ginecología y obstetricia
+                    siguiente: eyJpbmljaWFFbiI6IjIwMjYtMTItMDdUMTM6MzA6MDAuMDAwWiIsImlkIjoiMDE5MzdhNWUtOGMyYi03ZjNhLTlkNDEtMmI2YzhlMWY0YTcxIn0
+                sinResultados:
+                  summary: Nada libre con esos filtros
+                  value:
+                    consultadaEn: '2026-12-04T14:02:11.000Z'
+                    franjas: []
+                    siguiente: null
+        '400':
+          description: |
+            Un filtro mal formado (un id que no es UUID, una fecha que no es AAAA-MM-DD, una modalidad
+            desconocida), un parámetro que este contrato no define, un `limite` fuera de 1 a 100 o un cursor
+            inválido.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              example:
+                type: https://citas.grupo4.example/problemas/solicitud-invalida
+                title: La solicitud no cumple el contrato
+                status: 400
+                detail: La fecha debe tener la forma AAAA-MM-DD.
+                instance: /api/v1/disponibilidad
+                errores:
+                  - campo: fecha
+                    mensaje: Debe tener la forma AAAA-MM-DD
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+
+  /citas:
+    post:
+      tags: [citas]
+      operationId: reservarCita
+      summary: Reservar una franja
+      description: |
+        Crea la cita del paciente que llama en la franja elegida. Son los pasos 1 a 3 del flujo de ADR-001:
+        verificar la franja, retener el cupo e iniciar el pago.
+
+        - **Presencial:** la cita nace CONFIRMADA. El copago se paga en la sede.
+        - **Virtual:** la cita nace PENDIENTE_PAGO, con `bloqueoVenceEn` y `urlPago`. El paciente paga por
+          redirección en la pasarela, el resultado llega por webhook y la cita pasa a CONFIRMADA o CANCELADA.
+
+        `modalidad` debe coincidir con la de la franja. Se pide para que el paciente confirme qué reserva: una
+        presencial le exige ir a la sede.
+
+        ### Regla de negocio RN-1 · Retención de 15 minutos para pagar
+        - **Datos del caso:** la red agenda 3.500 citas diarias entre 350 profesionales, así que un cupo
+          retenido sin pagar es un cupo que ningún otro paciente puede usar. El supuesto A-02 del grupo completa el
+          caso: el copago de la cita virtual se paga en línea, por redirección a una pasarela externa, y el cupo
+          se retiene 15 minutos mientras tanto. ADR-001 decide que el paciente espera solo hasta tener el cupo
+          retenido y el enlace de pago.
+        - **Regla:** al reservar una franja virtual, la franja queda retenida para ese paciente durante
+          15 minutos. `bloqueoVenceEn` es la hora de la reserva más 15 minutos.
+        - **Quien la viola y qué recibe:**
+          - Otro paciente que pide una franja retenida o confirmada recibe **409** `franja-tomada`.
+          - El paciente que no paga dentro de los 15 minutos pierde la franja: la cita pasa a CANCELADA con
+            motivo `BLOQUEO_VENCIDO` y la franja vuelve a `/disponibilidad` en el minuto siguiente. Si el pago
+            aprobado llega tarde y la franja sigue libre, la cita se confirma; si otro paciente ya la tomó, se le
+            reembolsa (ADR-001).
+
+        ### Si la misma petición llega dos veces
+        `Idempotency-Key` identifica la intención de reservar. La misma clave con el mismo cuerpo nunca crea otra
+        cita ni abre otro cobro:
+        - Responde **200** con la cita que creó la primera petición, en su estado actual.
+        - Si la cita sigue PENDIENTE_PAGO, trae el mismo `urlPago`, porque pagos guarda la transacción por
+          `idCita`. El paciente que perdió el enlace lo recupera repitiendo la petición.
+        - Si dos peticiones iguales llegan a la vez, la base de datos deja pasar una (201) y la otra recibe la
+          misma cita (200).
+        - La misma clave con otra franja u otra modalidad recibe **422** `clave-reutilizada`.
+
+        ### Si la pasarela no responde
+        El núcleo espera a la pasarela a lo sumo 5 segundos (supuesto A-02). ADR-000 deja el pago fuera de la
+        garantía de disponibilidad: si la pasarela no responde o falla, la cita queda CANCELADA con motivo
+        `FALLA_INICIO_PAGO`, la franja queda libre y la respuesta es **503**. Repetir con la misma clave devuelve
+        esa cita cancelada (200); para intentarlo de nuevo, el cliente genera una clave nueva.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SolicitudReserva'
+            examples:
+              virtual:
+                summary: Cita virtual
+                value:
+                  franjaId: 01937a5e-8c2b-7f3a-9d41-2b6c8e1f4a70
+                  modalidad: VIRTUAL
+              presencial:
+                summary: Cita presencial
+                value:
+                  franjaId: 01937a5e-8c2b-7f3a-9d41-2b6c8e1f4a71
+                  modalidad: PRESENCIAL
+      responses:
+        '201':
+          description: Cita creada. `Location` apunta a ella.
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reserva'
+              examples:
+                virtual:
+                  summary: Virtual, retenida mientras el paciente paga
+                  value:
+                    id: 01937a61-0d4e-7b22-8a93-5f1e2c7d9b36
+                    estado: PENDIENTE_PAGO
+                    bloqueoVenceEn: '2026-12-04T14:17:11.000Z'
+                    urlPago: https://pasarela.example/pagar/tx-5d2e8b31
+                presencial:
+                  summary: Presencial, confirmada de una vez
+                  value:
+                    id: 01937a61-2f7a-7c15-9e04-3a6b8d2c1f57
+                    estado: CONFIRMADA
+        '200':
+          description: |
+            Repetición con la misma `Idempotency-Key` y el mismo cuerpo. No se creó nada: es la cita que creó la
+            primera petición, en su estado actual.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reserva'
+              examples:
+                sigueSinPagar:
+                  summary: Sigue sin pagar, con el mismo enlace
+                  value:
+                    id: 01937a61-0d4e-7b22-8a93-5f1e2c7d9b36
+                    estado: PENDIENTE_PAGO
+                    bloqueoVenceEn: '2026-12-04T14:17:11.000Z'
+                    urlPago: https://pasarela.example/pagar/tx-5d2e8b31
+                canceladaPorLaPasarela:
+                  summary: La primera petición recibió 503
+                  value:
+                    id: 01937a61-0d4e-7b22-8a93-5f1e2c7d9b36
+                    estado: CANCELADA
+        '400':
+          $ref: '#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SoloPacientes'
+        '409':
+          description: La franja ya está tomada por otra cita viva (RN-1).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              example:
+                type: https://citas.grupo4.example/problemas/franja-tomada
+                title: La franja ya está tomada
+                status: 409
+                detail: Otro paciente la reservó o la tiene retenida mientras paga. Elija otra en /disponibilidad.
+                instance: /api/v1/citas
+        '422':
+          description: |
+            El cuerpo está bien formado pero no se puede cumplir: la franja no existe, ya empezó o es de otra
+            modalidad, o la `Idempotency-Key` ya se usó para otra solicitud. Es 422 y no 404 porque `/citas`
+            existe; lo que falla es algo que el cliente mandó en el cuerpo.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              examples:
+                franjaNoEncontrada:
+                  summary: La franja no existe
+                  value:
+                    type: https://citas.grupo4.example/problemas/franja-no-encontrada
+                    title: La franja no existe
+                    status: 422
+                    detail: No hay una franja activa con ese franjaId.
+                    instance: /api/v1/citas
+                franjaIniciada:
+                  summary: La franja ya empezó
+                  value:
+                    type: https://citas.grupo4.example/problemas/franja-iniciada
+                    title: La franja ya empezó
+                    status: 422
+                    detail: Elija una franja que no haya empezado.
+                    instance: /api/v1/citas
+                modalidadDistinta:
+                  summary: La franja es de otra modalidad
+                  value:
+                    type: https://citas.grupo4.example/problemas/modalidad-distinta
+                    title: La franja es de otra modalidad
+                    status: 422
+                    detail: La franja es PRESENCIAL y la solicitud pide VIRTUAL.
+                    instance: /api/v1/citas
+                claveReutilizada:
+                  summary: La clave ya se usó para otra solicitud
+                  value:
+                    type: https://citas.grupo4.example/problemas/clave-reutilizada
+                    title: La Idempotency-Key ya se usó para otra solicitud
+                    status: 422
+                    detail: Esa clave reservó otra franja u otra modalidad. Genere una clave nueva.
+                    instance: /api/v1/citas
+        '503':
+          description: |
+            La pasarela no creó la transacción en 5 segundos o respondió un error. La cita quedó CANCELADA con
+            motivo `FALLA_INICIO_PAGO` y la franja quedó libre. Solo ocurre con citas virtuales.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              example:
+                type: https://citas.grupo4.example/problemas/pasarela-no-disponible
+                title: La pasarela de pagos no respondió
+                status: 503
+                detail: La cita quedó cancelada y la franja libre. Intente de nuevo con una Idempotency-Key nueva.
+                instance: /api/v1/citas
+
+  /citas/mias:
+    get:
+      tags: [citas]
+      operationId: listarMisCitas
+      summary: Ver mis citas
+      description: |
+        Todas las citas del paciente que llama, canceladas incluidas, de la franja más lejana a la más antigua.
+
+        No es una tabla: es una vista que une cada cita con su franja, su sede, su profesional y su especialidad.
+        Muestra el estado real; por ejemplo, una cita virtual que no se pagó a tiempo aparece CANCELADA con motivo
+        `BLOQUEO_VENCIDO`.
+
+        No se pagina porque un paciente tiene pocas citas al año. Si llegara a tener cientos, se agrega un cursor
+        como en `/disponibilidad`.
+      responses:
+        '200':
+          description: Las citas del paciente. Lista vacía si no tiene ninguna.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Cita'
+              example:
+                - id: 01937a61-0d4e-7b22-8a93-5f1e2c7d9b36
+                  estado: CONFIRMADA
+                  bloqueoVenceEn: null
+                  cancelacion: null
+                  franja:
+                    id: 01937a5e-8c2b-7f3a-9d41-2b6c8e1f4a70
+                    modalidad: VIRTUAL
+                    iniciaEn: '2026-12-07T13:00:00.000Z'
+                    terminaEn: '2026-12-07T13:30:00.000Z'
+                    sede:
+                      id: 0193119c-3a10-7c41-8e2f-6b1d9a0c5e21
+                      nombre: IPS Cúcuta Centro
+                      ciudad: Cúcuta
+                    profesional:
+                      id: 0193119c-3a2b-7d02-9f4e-1c8b7a6d5e30
+                      nombre: Natalia Patricia Ramírez Barrera
+                    especialidad:
+                      id: 0193119c-3a05-7a13-b2c4-9d8e7f6a5b14
+                      nombre: Ginecología y obstetricia
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '403':
+          $ref: '#/components/responses/SoloPacientes'
+
+  /citas/{idCita}:
+    get:
+      tags: [citas]
+      operationId: consultarCita
+      summary: Consultar una cita
+      description: |
+        Devuelve una cita del paciente que llama, con su estado. El portal la consulta cuando el paciente vuelve
+        de la pasarela: mientras siga PENDIENTE_PAGO muestra «pago pendiente» y la hora de `bloqueoVenceEn`;
+        después muestra CONFIRMADA, o CANCELADA con su motivo.
+
+        ### Regla de negocio RN-2 · Una cita solo existe para su paciente
+        - **Datos del caso:** la historia clínica está bajo reserva legal y solo el paciente y el personal
+          autorizado que lo atiende pueden verla. Una cita dice la especialidad, el profesional, la sede y la
+          hora, así que revela de qué se trata al paciente (por ejemplo, una cita de psiquiatría). Las 12 IPS
+          comparten un mismo sistema y, según ADR-000 y EC-01, el riesgo realista es el funcionario con
+          credenciales válidas.
+        - **Regla:** esta operación y la cancelación solo responden al paciente de la cita. El profesional ve sus
+          citas por la agenda, que está fuera de este contrato.
+        - **Quien la viola y qué recibe:** quien pide una cita de la que no es el paciente recibe **404**
+          `cita-no-encontrada`, idéntico al de un id que no existe. Un 403 confirmaría que la cita existe; el 404
+          no le dice nada a quien prueba ids.
+      parameters:
+        - $ref: '#/components/parameters/IdCita'
+      responses:
+        '200':
+          description: La cita, con su franja y su estado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cita'
+              examples:
+                pendienteDePago:
+                  summary: Virtual, esperando el pago
+                  value:
+                    id: 01937a61-0d4e-7b22-8a93-5f1e2c7d9b36
+                    estado: PENDIENTE_PAGO
+                    bloqueoVenceEn: '2026-12-04T14:17:11.000Z'
+                    cancelacion: null
+                    franja:
+                      id: 01937a5e-8c2b-7f3a-9d41-2b6c8e1f4a70
+                      modalidad: VIRTUAL
+                      iniciaEn: '2026-12-07T13:00:00.000Z'
+                      terminaEn: '2026-12-07T13:30:00.000Z'
+                      sede:
+                        id: 0193119c-3a10-7c41-8e2f-6b1d9a0c5e21
+                        nombre: IPS Cúcuta Centro
+                        ciudad: Cúcuta
+                      profesional:
+                        id: 0193119c-3a2b-7d02-9f4e-1c8b7a6d5e30
+                        nombre: Natalia Patricia Ramírez Barrera
+                      especialidad:
+                        id: 0193119c-3a05-7a13-b2c4-9d8e7f6a5b14
+                        nombre: Ginecología y obstetricia
+                retencionVencida:
+                  summary: Cancelada porque no se pagó en 15 minutos
+                  value:
+                    id: 01937a61-0d4e-7b22-8a93-5f1e2c7d9b36
+                    estado: CANCELADA
+                    bloqueoVenceEn: null
+                    cancelacion:
+                      motivo: BLOQUEO_VENCIDO
+                      canceladaEn: '2026-12-04T14:18:00.000Z'
+                    franja:
+                      id: 01937a5e-8c2b-7f3a-9d41-2b6c8e1f4a70
+                      modalidad: VIRTUAL
+                      iniciaEn: '2026-12-07T13:00:00.000Z'
+                      terminaEn: '2026-12-07T13:30:00.000Z'
+                      sede:
+                        id: 0193119c-3a10-7c41-8e2f-6b1d9a0c5e21
+                        nombre: IPS Cúcuta Centro
+                        ciudad: Cúcuta
+                      profesional:
+                        id: 0193119c-3a2b-7d02-9f4e-1c8b7a6d5e30
+                        nombre: Natalia Patricia Ramírez Barrera
+                      especialidad:
+                        id: 0193119c-3a05-7a13-b2c4-9d8e7f6a5b14
+                        nombre: Ginecología y obstetricia
+        '400':
+          $ref: '#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '404':
+          $ref: '#/components/responses/CitaNoEncontrada'
+
+  /citas/{idCita}/cancelacion:
+    post:
+      tags: [citas]
+      operationId: cancelarCita
+      summary: Cancelar una cita
+      description: |
+        Cancela una cita del paciente que llama. No borra nada: la cita queda CANCELADA con motivo
+        `CANCELADA_POR_PACIENTE`, la franja vuelve a `/disponibilidad` en ese momento y el núcleo publica
+        `CitaCancelada` por la bandeja de salida (ADR-001) para que mensajería avise al paciente.
+
+        Cancelar a tiempo ataca el ausentismo del caso: hoy falta el 25 % de los pacientes, unas 875 citas
+        perdidas al día que otro paciente pudo haber usado.
+
+        - Se cancela una cita PENDIENTE_PAGO o CONFIRMADA cuya franja no haya empezado.
+        - No lleva cuerpo: el servidor pone el motivo y no se pide texto libre, para no recibir datos clínicos.
+        - Aplica RN-2: una cita ajena responde 404, igual que una que no existe.
+        - El reembolso de una cita virtual ya pagada no hace parte de este contrato.
+
+        ### Si la cancelación llega dos veces
+        No hace falta `Idempotency-Key`, porque cancelar es idempotente por estado. La primera petición responde
+        **201**. Las siguientes responden **200** con la misma cita CANCELADA y su motivo, y no publican otro
+        evento.
+      parameters:
+        - $ref: '#/components/parameters/IdCita'
+      responses:
+        '201':
+          description: Cita cancelada por esta petición.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cita'
+              example:
+                id: 01937a61-2f7a-7c15-9e04-3a6b8d2c1f57
+                estado: CANCELADA
+                bloqueoVenceEn: null
+                cancelacion:
+                  motivo: CANCELADA_POR_PACIENTE
+                  canceladaEn: '2026-12-05T21:40:02.000Z'
+                franja:
+                  id: 01937a5e-8c2b-7f3a-9d41-2b6c8e1f4a71
+                  modalidad: PRESENCIAL
+                  iniciaEn: '2026-12-07T13:30:00.000Z'
+                  terminaEn: '2026-12-07T14:00:00.000Z'
+                  sede:
+                    id: 0193119c-3a10-7c41-8e2f-6b1d9a0c5e21
+                    nombre: IPS Cúcuta Centro
+                    ciudad: Cúcuta
+                  profesional:
+                    id: 0193119c-3a2b-7d02-9f4e-1c8b7a6d5e30
+                    nombre: Natalia Patricia Ramírez Barrera
+                  especialidad:
+                    id: 0193119c-3a05-7a13-b2c4-9d8e7f6a5b14
+                    nombre: Ginecología y obstetricia
+        '200':
+          description: |
+            La cita ya estaba cancelada, por esta u otra razón. Se devuelve tal como está y no se publica otro
+            evento.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cita'
+        '400':
+          $ref: '#/components/responses/SolicitudInvalida'
+        '401':
+          $ref: '#/components/responses/NoAutenticado'
+        '404':
+          $ref: '#/components/responses/CitaNoEncontrada'
+        '409':
+          description: La franja de la cita ya empezó; una cita que ya ocurrió no se cancela.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problema'
+              example:
+                type: https://citas.grupo4.example/problemas/cita-no-cancelable
+                title: La cita ya no se puede cancelar
+                status: 409
+                detail: La franja de la cita ya empezó.
+                instance: /api/v1/citas/01937a61-2f7a-7c15-9e04-3a6b8d2c1f57/cancelacion
+
+components:
+  securitySchemes:
+    tokenPaciente:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token de acceso del paciente. Es el mecanismo del contrato; lo emitirá el módulo de identidad.
+    usuarioDev:
+      type: apiKey
+      in: header
+      name: X-Usuario-Dev
+      description: |
+        Solo en desarrollo, mientras llega el token: el correo de un usuario semilla, por ejemplo
+        ana.perez@ejemplo.test. Fuera de desarrollo el núcleo la ignora y responde 401.
+
+  parameters:
+    IdCita:
+      name: idCita
+      in: path
+      required: true
+      description: Id de la cita.
+      schema:
+        $ref: '#/components/schemas/Uuid'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        UUID que el cliente genera cuando el paciente elige la franja y reutiliza en cada reintento de esa misma
+        elección, incluso si recarga la página. Es por paciente y no vence: queda guardada en la cita.
+      schema:
+        $ref: '#/components/schemas/Uuid'
+      example: 4f1c2b7e-9a3d-4c8f-b6e2-7d5a1e9c3f08
+
+  headers:
+    Location:
+      description: Ruta de la cita creada, para consultarla con `GET /citas/{idCita}`.
+      schema:
+        type: string
+        format: uri-reference
+      example: /api/v1/citas/01937a61-0d4e-7b22-8a93-5f1e2c7d9b36
+
+  responses:
+    SolicitudInvalida:
+      description: |
+        La petición no cumple el contrato: falta la `Idempotency-Key` o no es un UUID, el cuerpo tiene campos de
+        más o de menos, o un id no es un UUID. `errores` dice qué campo falló.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: https://citas.grupo4.example/problemas/solicitud-invalida
+            title: La solicitud no cumple el contrato
+            status: 400
+            detail: Falta la cabecera Idempotency-Key.
+            instance: /api/v1/citas
+            errores:
+              - campo: Idempotency-Key
+                mensaje: Es obligatoria y debe ser un UUID
+    NoAutenticado:
+      description: La petición no trae un token válido.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: https://citas.grupo4.example/problemas/no-autenticado
+            title: Falta autenticarse
+            status: 401
+            detail: La petición no trae un token válido.
+            instance: /api/v1/citas/mias
+    SoloPacientes:
+      description: Quien llama no es un paciente; un profesional o un administrativo no tiene citas propias.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: https://citas.grupo4.example/problemas/solo-pacientes
+            title: Solo un paciente tiene citas propias
+            status: 403
+            detail: El usuario que llama no es un paciente.
+            instance: /api/v1/citas/mias
+    CitaNoEncontrada:
+      description: |
+        La cita no existe o no es de quien llama (RN-2). Las dos respuestas son idénticas a propósito.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: https://citas.grupo4.example/problemas/cita-no-encontrada
+            title: La cita no existe
+            status: 404
+            detail: No encontramos esa cita.
+            instance: /api/v1/citas/01937a61-0d4e-7b22-8a93-5f1e2c7d9b36
+
+  schemas:
+    Uuid:
+      type: string
+      format: uuid
+      examples: [01937a61-0d4e-7b22-8a93-5f1e2c7d9b36]
+
+    Instante:
+      type: string
+      format: date-time
+      description: Instante en UTC, ISO 8601 con `Z`.
+      examples: ['2026-12-07T13:00:00.000Z']
+
+    Modalidad:
+      type: string
+      enum: [VIRTUAL, PRESENCIAL]
+
+    EstadoCita:
+      type: string
+      enum: [PENDIENTE_PAGO, CONFIRMADA, CANCELADA]
+      description: |
+        - `PENDIENTE_PAGO`: cita virtual con la franja retenida hasta `bloqueoVenceEn` mientras el paciente paga.
+        - `CONFIRMADA`: la presencial desde que se reserva; la virtual cuando llega el pago aprobado.
+        - `CANCELADA`: ver `cancelacion.motivo`. La cita no se borra.
+
+    MotivoCancelacion:
+      type: string
+      enum: [FALLA_INICIO_PAGO, PAGO_RECHAZADO, BLOQUEO_VENCIDO, CANCELADA_POR_PACIENTE, CANCELADA_POR_SEDE]
+      description: |
+        Los mismos motivos del evento `CitaCancelada`:
+        - `FALLA_INICIO_PAGO`: la pasarela no respondió en 5 segundos al reservar.
+        - `PAGO_RECHAZADO`: la pasarela rechazó el pago.
+        - `BLOQUEO_VENCIDO`: pasaron 15 minutos sin pago aprobado (RN-1).
+        - `CANCELADA_POR_PACIENTE`: el paciente la canceló con `POST /citas/{idCita}/cancelacion`.
+        - `CANCELADA_POR_SEDE`: la sede la canceló, por una ruta fuera de este contrato.
+
+    Sede:
+      type: object
+      required: [id, nombre, ciudad]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        nombre:
+          type: string
+          examples: [IPS Cúcuta Centro]
+        ciudad:
+          type: string
+          examples: [Cúcuta]
+
+    Profesional:
+      type: object
+      required: [id, nombre]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        nombre:
+          type: string
+          description: Nombres y apellidos.
+          examples: [Natalia Patricia Ramírez Barrera]
+
+    Especialidad:
+      type: object
+      required: [id, nombre]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        nombre:
+          type: string
+          examples: [Ginecología y obstetricia]
+
+    Franja:
+      type: object
+      description: Un turno de un profesional en una sede, con hora de inicio y de fin.
+      required: [id, modalidad, iniciaEn, terminaEn, sede, profesional, especialidad]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        modalidad:
+          $ref: '#/components/schemas/Modalidad'
+        iniciaEn:
+          $ref: '#/components/schemas/Instante'
+        terminaEn:
+          $ref: '#/components/schemas/Instante'
+        sede:
+          $ref: '#/components/schemas/Sede'
+        profesional:
+          $ref: '#/components/schemas/Profesional'
+        especialidad:
+          $ref: '#/components/schemas/Especialidad'
+
+    Disponibilidad:
+      type: object
+      description: Una página de franjas libres. Se calcula en cada consulta; no se guarda en ninguna tabla.
+      required: [consultadaEn, franjas, siguiente]
+      properties:
+        consultadaEn:
+          $ref: '#/components/schemas/Instante'
+        franjas:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Franja'
+        siguiente:
+          type: [string, 'null']
+          description: Cursor de la página siguiente, para enviarlo como `cursor`. Es null si no hay más.
+
+    SolicitudReserva:
+      type: object
+      required: [franjaId, modalidad]
+      additionalProperties: false
+      properties:
+        franjaId:
+          $ref: '#/components/schemas/Uuid'
+        modalidad:
+          $ref: '#/components/schemas/Modalidad'
+
+    Reserva:
+      type: object
+      description: |
+        Respuesta de `POST /citas`. `bloqueoVenceEn` y `urlPago` solo vienen mientras la cita está
+        PENDIENTE_PAGO. Para ver la cita completa, siga `Location` o llame `GET /citas/{idCita}`.
+      required: [id, estado]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        estado:
+          $ref: '#/components/schemas/EstadoCita'
+        bloqueoVenceEn:
+          $ref: '#/components/schemas/Instante'
+        urlPago:
+          type: string
+          format: uri
+          description: Dónde paga el paciente. Lleva solo una referencia opaca, nunca datos clínicos.
+          examples: ['https://pasarela.example/pagar/tx-5d2e8b31']
+
+    Cancelacion:
+      type: object
+      description: Por qué y cuándo se canceló la cita.
+      required: [motivo, canceladaEn]
+      properties:
+        motivo:
+          $ref: '#/components/schemas/MotivoCancelacion'
+        canceladaEn:
+          $ref: '#/components/schemas/Instante'
+
+    Cita:
+      type: object
+      description: La cita del paciente con su franja. Es una vista que une varias tablas.
+      required: [id, estado, bloqueoVenceEn, cancelacion, franja]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        estado:
+          $ref: '#/components/schemas/EstadoCita'
+        bloqueoVenceEn:
+          type: [string, 'null']
+          format: date-time
+          description: Hasta cuándo está retenida la franja. Es null cuando la cita no está PENDIENTE_PAGO.
+        cancelacion:
+          description: Es null mientras la cita no esté CANCELADA.
+          oneOf:
+            - $ref: '#/components/schemas/Cancelacion'
+            - type: 'null'
+        franja:
+          $ref: '#/components/schemas/Franja'
+
+    Problema:
+      type: object
+      description: |
+        Error en formato Problem Details (RFC 9457). `type` identifica el problema y no cambia entre versiones;
+        `title` lo resume y `detail` explica este caso.
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: Identificador estable del problema. Se compara, no hace falta abrirlo.
+          examples: ['https://citas.grupo4.example/problemas/franja-tomada']
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+          description: Ruta de la petición que falló.
+        errores:
+          type: array
+          description: Solo en el 400, un elemento por campo que no cumple el contrato.
+          items:
+            type: object
+            required: [campo, mensaje]
+            properties:
+              campo:
+                type: string
+              mensaje:
+                type: string
