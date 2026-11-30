@@ -58,6 +58,18 @@ enum EstadoCita {
   @@map("estado_cita")
 }
 
+// Why a cita was cancelled. The same values as the motivo of the CitaCancelada event
+// (packages/eventos) and of MotivoCancelacion in docs/openapi.yaml.
+enum MotivoCancelacion {
+  FALLA_INICIO_PAGO
+  PAGO_RECHAZADO
+  BLOQUEO_VENCIDO
+  CANCELADA_POR_PACIENTE
+  CANCELADA_POR_SEDE
+
+  @@map("motivo_cancelacion")
+}
+
 model Franja {
   id            String    @id @default(uuid(7)) @db.Uuid
   profesionalId String    @map("profesional_id") @db.Uuid
@@ -79,18 +91,21 @@ model Franja {
 // The migration adds a partial unique index on franja_id where estado <> 'CANCELADA': a franja
 // holds at most one live cita. Prisma cannot declare it, so it lives only in the SQL.
 model Cita {
-  id                String     @id @default(uuid(7)) @db.Uuid
-  franjaId          String     @map("franja_id") @db.Uuid
+  id                String             @id @default(uuid(7)) @db.Uuid
+  franjaId          String             @map("franja_id") @db.Uuid
   // A plain id on purpose: Paciente belongs to the identity module, so there is no relation to it.
-  pacienteId        String     @map("paciente_id") @db.Uuid
+  pacienteId        String             @map("paciente_id") @db.Uuid
   estado            EstadoCita
   // Set while the cita waits for its payment (PENDIENTE_PAGO); the slot is held until then.
-  bloqueoVenceEn    DateTime?  @map("bloqueo_vence_en") @db.Timestamptz(3)
-  claveIdempotencia String     @map("clave_idempotencia")
+  bloqueoVenceEn    DateTime?          @map("bloqueo_vence_en") @db.Timestamptz(3)
+  // Set together with estado = CANCELADA (src/agenda/estado-citas.service.ts) and null otherwise.
+  motivoCancelacion MotivoCancelacion? @map("motivo_cancelacion")
+  canceladaEn       DateTime?          @map("cancelada_en") @db.Timestamptz(3)
+  claveIdempotencia String             @map("clave_idempotencia")
   // Copago charged online, in Colombian pesos; null for a presencial cita, paid at the sede.
-  copagoCop         Int?       @map("copago_cop")
-  creadoEn          DateTime   @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn     DateTime   @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  copagoCop         Int?               @map("copago_cop")
+  creadoEn          DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn     DateTime           @updatedAt @map("actualizado_en") @db.Timestamptz(3)
 
   franja Franja @relation(fields: [franjaId], references: [id])
 

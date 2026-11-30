@@ -36,13 +36,27 @@ export class FranjasDePrueba {
     return id;
   }
 
+  /**
+   * A cancelled cita carries its reason, as the core always stores them together. `datos` overrides
+   * any field, such as `bloqueoVenceEn` for a hold that already ran out.
+   */
   citar(
     franjaId: string,
     pacienteId: string,
     estado: 'PENDIENTE_PAGO' | 'CONFIRMADA' | 'CANCELADA',
+    datos: Partial<Prisma.CitaUncheckedCreateInput> = {},
   ) {
     return this.prisma.cita.create({
-      data: { franjaId, pacienteId, estado, claveIdempotencia: randomUUID() },
+      data: {
+        franjaId,
+        pacienteId,
+        estado,
+        claveIdempotencia: randomUUID(),
+        ...(estado === 'CANCELADA'
+          ? { motivoCancelacion: 'PAGO_RECHAZADO', canceladaEn: new Date() }
+          : {}),
+        ...datos,
+      },
     });
   }
 

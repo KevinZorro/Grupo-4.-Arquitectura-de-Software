@@ -14,7 +14,7 @@ import { EstadoCita, type Modalidad } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
 import { EstadoCitasService } from './estado-citas.service';
 import { INICIADOR_PAGO, PagoSinPasarela, type IniciadorPago } from './puertos';
-import { aVistaFranja, SELECCION_FRANJA, vistaFranjaSchema } from './vista-franja';
+import { aVistaCita, SELECCION_CITA, type VistaCita } from './vista-cita';
 
 /** How long a virtual cita holds its franja while the patient pays (docs/flujo, step 2). */
 export const BLOQUEO_PAGO_MS = 15 * 60_000;
@@ -25,16 +25,6 @@ export const BLOQUEO_PAGO_MS = 15 * 60_000;
  */
 // ponytail: one flat fee; a tariff per especialidad or affiliation replaces it when billing lands.
 export const COPAGO_CITA_VIRTUAL_COP = 20_000;
-
-export const vistaCitaSchema = z.object({
-  id: z.uuid(),
-  estado: z.enum(EstadoCita),
-  /** Until when the franja is held for the payment; null once the cita leaves PENDIENTE_PAGO. */
-  bloqueoVenceEn: z.iso.datetime().nullable(),
-  franja: vistaFranjaSchema,
-});
-
-export type VistaCita = z.infer<typeof vistaCitaSchema>;
 
 /** Plan §7.5: a virtual cita answers with its hold and payment link, a presencial one without. */
 export const reservaSchema = z.object({
@@ -84,19 +74,10 @@ export class CitasService {
   async listarDelPaciente(pacienteId: string): Promise<VistaCita[]> {
     const citas = await this.prisma.cita.findMany({
       where: { pacienteId },
-      select: {
-        id: true,
-        estado: true,
-        bloqueoVenceEn: true,
-        franja: { select: SELECCION_FRANJA },
-      },
+      select: SELECCION_CITA,
       orderBy: [{ franja: { iniciaEn: 'desc' } }, { creadoEn: 'desc' }],
     });
-    return citas.map(({ franja, bloqueoVenceEn, ...cita }) => ({
-      ...cita,
-      bloqueoVenceEn: bloqueoVenceEn?.toISOString() ?? null,
-      franja: aVistaFranja(franja),
-    }));
+    return citas.map(aVistaCita);
   }
 
   /**
