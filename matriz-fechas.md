@@ -1,6 +1,6 @@
 # Matriz de cumplimiento de fechas límite
 
-Generada el 2026-12-01 12:16:03 (America/Bogota). Una tarea cuenta a tiempo si su issue se cierra a más tardar el día de su fecha límite.
+Generada el 2026-12-01 12:16:15 (America/Bogota). Una tarea cuenta a tiempo si su issue se cierra a más tardar el día de su fecha límite.
 
 ## Resumen por persona
 
@@ -8,7 +8,7 @@ Generada el 2026-12-01 12:16:03 (America/Bogota). Una tarea cuenta a tiempo si s
 |---|---|---|---|---|---|---|---|
 | Wilhen Gutiérrez | 5 | 0 | 3 | 0 | 2 | 13 | 7 |
 | Angel Montañez | 3 | 1 | 1 | 1 | 0 | 10 | 5 |
-| Nefer Rojas | 5 | 2 | 1 | 1 | 1 | 17 | 3 |
+| Nefer Rojas | 4 | 2 | 1 | 0 | 1 | 15 | 1 |
 | Javier Rincón | 5 | 2 | 1 | 0 | 2 | 12 | 2 |
 | Kevin Zorro | 4 | 4 | 0 | 0 | 0 | 14 | 0 |
 | Juan Camilo Uribe | 3 | 2 | 0 | 1 | 0 | 11 | 3 |
@@ -29,7 +29,7 @@ Generada el 2026-12-01 12:16:03 (America/Bogota). Una tarea cuenta a tiempo si s
 | AGE-3 | [#20](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/20) | Wilhen Gutiérrez | 2026-10-28 | Cerrada tarde | 2026-11-30 | 33 | 3 |
 | PAG-2 | [#21](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/21) | Angel Montañez | 2026-10-28 | Descartada | 2026-12-01 | 0 | 2 |
 | PAG-3 | [#22](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/22) | Angel Montañez | 2026-10-28 | Vencida | — | 34 | 3 |
-| MSG-1 | [#23](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/23) | Nefer Rojas | 2026-10-28 | Vencida | — | 34 | 2 |
+| MSG-1 | [#23](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/23) | Nefer Rojas | 2026-10-28 | Descartada | 2026-12-01 | 0 | 2 |
 | VID-1 | [#24](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/24) | Javier Rincón | 2026-10-28 | Cerrada tarde | 2026-11-02 | 5 | 2 |
 | AGE-8 | [#25](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/25) | Juan Camilo Uribe | 2026-10-28 | Vencida | — | 34 | 3 |
 | DEM-1 | [#26](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/26) | Juan Camilo Uribe | 2026-10-29 | Descartada | 2026-12-01 | 0 | 1 |
