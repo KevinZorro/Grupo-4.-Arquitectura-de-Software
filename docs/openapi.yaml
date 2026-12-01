@@ -206,7 +206,9 @@ paths:
         - **Quien la viola y qué recibe:**
           - Otro paciente que pide una franja retenida o confirmada recibe **409** `franja-tomada`.
           - El paciente que no paga dentro de los 15 minutos pierde la franja: la cita pasa a CANCELADA con
-            motivo `BLOQUEO_VENCIDO` y la franja vuelve a `/disponibilidad` en el minuto siguiente. Si el pago
+            motivo `BLOQUEO_VENCIDO` y la franja vuelve a `/disponibilidad` en el minuto siguiente. El
+            vencimiento se registra como máximo un minuto después de `bloqueoVenceEn`; hasta entonces la cita sigue
+            PENDIENTE_PAGO. Si el pago
             aprobado llega tarde y la franja sigue libre, la cita se confirma; si otro paciente ya la tomó, se le
             reembolsa (ADR-001).
 
@@ -427,6 +429,10 @@ paths:
         Devuelve una cita del paciente que llama, con su estado. El portal la consulta cuando el paciente vuelve
         de la pasarela: mientras siga PENDIENTE_PAGO muestra «pago pendiente» y la hora de `bloqueoVenceEn`;
         después muestra CONFIRMADA, o CANCELADA con su motivo.
+
+        Si `bloqueoVenceEn` ya pasó y la cita sigue PENDIENTE_PAGO, el vencimiento todavía no se registró (tarda
+        hasta un minuto) o un pago aprobado está por llegar. El portal sigue consultando y no le dice al paciente que
+        perdió la franja hasta ver CANCELADA.
 
         ### Regla de negocio RN-2 · Una cita solo existe para su paciente
         - **Datos del caso:** la historia clínica está bajo reserva legal y solo el paciente y el personal
