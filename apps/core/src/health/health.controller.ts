@@ -1,10 +1,11 @@
-import { Controller, Get, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, Get, HttpStatus, Logger, Res } from '@nestjs/common';
 import {
   ApiOkResponse,
   ApiOperation,
   ApiServiceUnavailableResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { Publico } from '../identidad';
 import { PrismaService } from '../prisma/prisma.service';
 import { EstadoNucleoDto } from './estado-nucleo.dto';
@@ -24,11 +25,14 @@ export class HealthController {
   @ApiOperation({ summary: 'Estado del núcleo y de su base de datos' })
   @ApiOkResponse({ type: EstadoNucleoDto })
   @ApiServiceUnavailableResponse({ type: EstadoNucleoDto, description: 'La base no responde' })
-  async estado(): Promise<EstadoNucleoDto> {
+  async estado(@Res({ passthrough: true }) res: Response): Promise<EstadoNucleoDto> {
     if (await this.isDatabaseUp()) {
       return { estado: 'ok', base: 'ok' };
     }
-    throw new ServiceUnavailableException({ estado: 'degradado', base: 'caida' });
+    // The probe keeps its own body: it is not part of the API contract, so it is answered here
+    // instead of thrown, and ProblemasFilter never sees it.
+    res.status(HttpStatus.SERVICE_UNAVAILABLE);
+    return { estado: 'degradado', base: 'caida' };
   }
 
   private async isDatabaseUp(): Promise<boolean> {
