@@ -68,7 +68,11 @@ paths:
       parameters:
         - name: especialidadId
           in: query
-          description: Solo franjas de profesionales de esta especialidad.
+          description: |
+            Solo franjas de profesionales de esta especialidad. Es un UUID, no un nombre, y este contrato no tiene
+            una operación para buscarlo. El portal toma el id del campo `especialidad` de las franjas que esta
+            misma operación devuelve (cada franja trae `especialidad.id` y `especialidad.nombre`) y lo guarda; no
+            debe copiarlo de los ejemplos de este documento.
           schema:
             $ref: '#/components/schemas/Uuid'
         - name: sedeId
