@@ -1,4 +1,14 @@
-import { BadRequestException, Body, Controller, Get, Headers, Post } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpStatus,
+  Param,
+  Post,
+  Res,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -10,8 +20,10 @@ import {
   ApiOperation,
   ApiServiceUnavailableResponse,
   ApiTags,
+  ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { z } from 'zod';
 import { Modalidad } from '../generated/prisma/enums';
 import { UsuarioActual, type UsuarioAutenticado } from '../identidad';
@@ -84,5 +96,33 @@ export class CitasController {
       throw new BadRequestException(`La cabecera ${CABECERA_IDEMPOTENCIA} debe ser un UUID`);
     }
     return this.citas.reservar(pacienteId, claveIdempotencia.data, cuerpo);
+  }
+
+  @Post(':idCita/cancelacion')
+  @ApiOperation({
+    summary: 'Cancela una cita del paciente que llama',
+    description:
+      'La cita no se borra: queda CANCELADA con motivo CANCELADA_POR_PACIENTE, la franja vuelve a ' +
+      'estar libre y se publica CitaCancelada. Sin cuerpo y sin Idempotency-Key: cancelar es ' +
+      'idempotente por estado.',
+  })
+  @ApiCreatedResponse({ standardSchema: vistaCitaSchema, description: 'Esta petición la canceló' })
+  @ApiOkResponse({
+    standardSchema: vistaCitaSchema,
+    description: 'Ya estaba cancelada, por esta u otra razón; no se publica otro evento',
+  })
+  @ApiBadRequestResponse({ description: 'idCita no es un UUID' })
+  @ApiUnauthorizedResponse({ description: 'Falta autenticarse' })
+  @ApiNotFoundResponse({ description: 'La cita no existe o no es del paciente (RN-2)' })
+  @ApiConflictResponse({ description: 'La franja de la cita ya empezó' })
+  async cancelar(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Param('idCita', { schema: z.uuid() }) idCita: string,
+    // passthrough keeps Nest serializing the body while this handler picks 201 or 200.
+    @Res({ passthrough: true }) respuesta: Response,
+  ): Promise<VistaCita> {
+    const { cita, creada } = await this.citas.cancelarPorPaciente(usuario.pacienteId, idCita);
+    respuesta.status(creada ? HttpStatus.CREATED : HttpStatus.OK);
+    return cita;
   }
 }
