@@ -19,7 +19,7 @@ INT-1,27,INT-1 Integración del flujo completo y operación de la demo,Kevin Zor
 FIN-1,66,FIN-1 Contrato OpenAPI 3.1 de las operaciones del paciente,Kevin Zorro,2026-12-01,A tiempo,2026-11-30,0,3
 FIN-2,67,FIN-2 GET /disponibilidad calculada y paginada con cursor,Wilhen Gutiérrez,2026-12-04,A tiempo,2026-12-01,0,4
 FIN-3,68,"FIN-3 POST /citas conectado a pagos, con 201 o 200 y los errores del contrato",Angel Montañez,2026-12-04,A tiempo,2026-12-01,0,5
-FIN-4,69,FIN-4 GET /citas/{idCita} con RN-2 y validación del contrato en CI,Javier Rincón,2026-12-04,Pendiente,,0,4
+FIN-4,69,FIN-4 GET /citas/{idCita} con RN-2 y validación del contrato en CI,Javier Rincón,2026-12-04,A tiempo,2026-12-01,0,4
 FIN-5,70,"FIN-5 Motivo de cancelación, mis citas y vencimiento de la retención (RN-1)",Juan Camilo Uribe,2026-12-04,A tiempo,2026-11-30,0,5
 FIN-6,71,FIN-6 POST /citas/{idCita}/cancelacion idempotente por estado,Nefer Rojas,2026-12-04,A tiempo,2026-12-01,0,4
 FIN-7,72,FIN-7 Errores en Problem Details y ayudante de RN-2,Kevin Zorro,2026-12-01,A tiempo,2026-11-30,0,4
