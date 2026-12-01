@@ -68,7 +68,11 @@ paths:
       parameters:
         - name: especialidadId
           in: query
-          description: Solo franjas de profesionales de esta especialidad.
+          description: |
+            Solo franjas de profesionales de esta especialidad. Es un UUID, no un nombre, y este contrato no tiene
+            una operación para buscarlo. El portal toma el id del campo `especialidad` de las franjas que esta
+            misma operación devuelve (cada franja trae `especialidad.id` y `especialidad.nombre`) y lo guarda; no
+            debe copiarlo de los ejemplos de este documento.
           schema:
             $ref: '#/components/schemas/Uuid'
         - name: sedeId
@@ -202,7 +206,9 @@ paths:
         - **Quien la viola y qué recibe:**
           - Otro paciente que pide una franja retenida o confirmada recibe **409** `franja-tomada`.
           - El paciente que no paga dentro de los 15 minutos pierde la franja: la cita pasa a CANCELADA con
-            motivo `BLOQUEO_VENCIDO` y la franja vuelve a `/disponibilidad` en el minuto siguiente. Si el pago
+            motivo `BLOQUEO_VENCIDO` y la franja vuelve a `/disponibilidad` en el minuto siguiente. El
+            vencimiento se registra como máximo un minuto después de `bloqueoVenceEn`; hasta entonces la cita sigue
+            PENDIENTE_PAGO. Si el pago
             aprobado llega tarde y la franja sigue libre, la cita se confirma; si otro paciente ya la tomó, se le
             reembolsa (ADR-001).
 
@@ -215,6 +221,11 @@ paths:
         - Si dos peticiones iguales llegan a la vez, la base de datos deja pasar una (201) y la otra recibe la
           misma cita (200).
         - La misma clave con otra franja u otra modalidad recibe **422** `clave-reutilizada`.
+        - **Si el portal perdió la clave** (por ejemplo, el paciente borró el almacenamiento del navegador), no puede
+          recuperar el enlace de pago: una clave nueva sobre la misma franja recibe **409** `franja-tomada` mientras
+          la cita propia siga retenida o confirmada, porque la franja es una sola. El paciente ve esa cita con
+          `GET /citas/mias` y puede esperar a `bloqueoVenceEn` para volver a reservar, o cancelarla con
+          `POST /citas/{idCita}/cancelacion` y reservar de nuevo con una clave nueva.
 
         ### Si la pasarela no responde
         El núcleo espera a la pasarela a lo sumo 5 segundos (supuesto A-02). ADR-000 deja el pago fuera de la
@@ -291,7 +302,9 @@ paths:
         '403':
           $ref: '#/components/responses/SoloPacientes'
         '409':
-          description: La franja ya está tomada por otra cita viva (RN-1).
+          description: |
+            La franja ya está tomada por otra cita viva (RN-1). La cita viva puede ser de otro paciente o del mismo
+            paciente reservada con otra clave: la respuesta no lo distingue. En ese caso, vea `GET /citas/mias`.
           content:
             application/problem+json:
               schema:
@@ -416,6 +429,10 @@ paths:
         Devuelve una cita del paciente que llama, con su estado. El portal la consulta cuando el paciente vuelve
         de la pasarela: mientras siga PENDIENTE_PAGO muestra «pago pendiente» y la hora de `bloqueoVenceEn`;
         después muestra CONFIRMADA, o CANCELADA con su motivo.
+
+        Si `bloqueoVenceEn` ya pasó y la cita sigue PENDIENTE_PAGO, el vencimiento todavía no se registró (tarda
+        hasta un minuto) o un pago aprobado está por llegar. El portal sigue consultando y no le dice al paciente que
+        perdió la franja hasta ver CANCELADA.
 
         ### Regla de negocio RN-2 · Una cita solo existe para su paciente
         - **Datos del caso:** la historia clínica está bajo reserva legal y solo el paciente y el personal
