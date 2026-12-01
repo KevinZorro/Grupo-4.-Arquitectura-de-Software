@@ -43,7 +43,8 @@ export type EventoDeCita =
       datos: {
         idCita: string;
         idPaciente: string;
-        motivo: 'FALLA_INICIO_PAGO' | 'PAGO_RECHAZADO';
+        motivo:
+          'FALLA_INICIO_PAGO' | 'PAGO_RECHAZADO' | 'BLOQUEO_VENCIDO' | 'CANCELADA_POR_PACIENTE';
       };
     };
 

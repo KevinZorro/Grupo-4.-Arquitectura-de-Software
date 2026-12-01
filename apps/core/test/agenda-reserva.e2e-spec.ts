@@ -80,7 +80,12 @@ describe('reserva de una franja (e2e)', () => {
       expect((await reservar({ franjaId, modalidad: 'VIRTUAL' })).status).toBe(503);
 
       const [cita] = await citasDe(franjaId);
-      expect(cita).toMatchObject({ estado: 'CANCELADA', bloqueoVenceEn: null });
+      expect(cita).toMatchObject({
+        estado: 'CANCELADA',
+        bloqueoVenceEn: null,
+        motivoCancelacion: 'FALLA_INICIO_PAGO',
+        canceladaEn: expect.any(Date),
+      });
       expect(bandeja.encolar).toHaveBeenCalledWith(expect.anything(), {
         clave: 'cita.cancelada',
         datos: { idCita: cita.id, idPaciente: PACIENTES[0].id, motivo: 'FALLA_INICIO_PAGO' },

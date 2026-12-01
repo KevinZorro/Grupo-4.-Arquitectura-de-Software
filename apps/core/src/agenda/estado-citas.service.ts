@@ -53,15 +53,29 @@ export class EstadoCitasService {
     return this.cancelar(tx, idCita, 'FALLA_INICIO_PAGO');
   }
 
+  /**
+   * The hold ran out (RN-1): 15 minutes without an approved payment. Same answer as above, so the
+   * job that expires holds can run twice, or meet a webhook, without a second event.
+   */
+  cancelarPorVencimiento(tx: Prisma.TransactionClient, idCita: string): Promise<boolean> {
+    return this.cancelar(tx, idCita, 'BLOQUEO_VENCIDO');
+  }
+
   private cancelar(
     tx: Prisma.TransactionClient,
     idCita: string,
-    motivo: 'FALLA_INICIO_PAGO' | 'PAGO_RECHAZADO',
+    motivo: Extract<EventoDeCita, { clave: 'cita.cancelada' }>['datos']['motivo'],
   ): Promise<boolean> {
-    return this.salirDePendiente(tx, idCita, EstadoCita.CANCELADA, (cita) => ({
-      clave: 'cita.cancelada',
-      datos: { idCita: cita.idCita, idPaciente: cita.idPaciente, motivo },
-    }));
+    return this.salirDePendiente(
+      tx,
+      idCita,
+      EstadoCita.CANCELADA,
+      (cita) => ({
+        clave: 'cita.cancelada',
+        datos: { idCita: cita.idCita, idPaciente: cita.idPaciente, motivo },
+      }),
+      { motivoCancelacion: motivo, canceladaEn: new Date() },
+    );
   }
 
   /**
@@ -73,6 +87,8 @@ export class EstadoCitasService {
     idCita: string,
     hacia: EstadoCita,
     evento: (cita: CitaParaEvento) => EventoDeCita,
+    /** Stored in the same update, so a cancelled cita never lacks its reason. */
+    cambios: Prisma.CitaUncheckedUpdateManyInput = {},
   ): Promise<boolean> {
     const cita = await tx.cita.findUnique({
       where: { id: idCita },
@@ -86,7 +102,7 @@ export class EstadoCitasService {
     }
     const { count } = await tx.cita.updateMany({
       where: { id: idCita, estado: EstadoCita.PENDIENTE_PAGO },
-      data: { estado: transicionar(cita.estado, hacia), bloqueoVenceEn: null },
+      data: { ...cambios, estado: transicionar(cita.estado, hacia), bloqueoVenceEn: null },
     });
     if (count === 0) {
       return false;

@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  Body,
-  Controller,
-  Get,
-  Headers,
-  Post,
-} from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -23,13 +16,8 @@ import { z } from 'zod';
 import { Modalidad } from '../generated/prisma/enums';
 import { UsuarioActual, type UsuarioAutenticado } from '../identidad';
 import { ProblemaHttp } from '../problemas';
-import {
-  CitasService,
-  reservaSchema,
-  vistaCitaSchema,
-  type Reserva,
-  type VistaCita,
-} from './citas.service';
+import { CitasService, reservaSchema, type Reserva } from './citas.service';
+import { vistaCitaSchema, type VistaCita } from './vista-cita';
 
 export const CABECERA_IDEMPOTENCIA = 'Idempotency-Key';
 
