@@ -9,9 +9,9 @@ import type { Modalidad } from '../generated/prisma/enums';
  * it and the payment webhook (PAG-3) can depend on the agenda without a cycle:
  *
  *   { provide: BANDEJA_SALIDA, useExisting: BandejaSalidaService }  (EVT-3, wired)
- *   { provide: INICIADOR_PAGO, useExisting: PagosService }          (PAG-2, pending)
+ *   { provide: INICIADOR_PAGO, useExisting: PagosService }          (PAG-2, wired)
  *
- * Until PAG-2 lands the agenda falls back to a stand-in and says so in the log.
+ * Both owners export the token from a @Global() module, so the agenda never imports them.
  */
 
 export const INICIADOR_PAGO = Symbol('INICIADOR_PAGO');
@@ -53,11 +53,14 @@ export interface BandejaSalida {
   encolar(tx: Prisma.TransactionClient, evento: EventoDeCita): Promise<void>;
 }
 
-/** Stand-in while no module provides INICIADOR_PAGO: a virtual booking fails and is compensated. */
+/**
+ * Fallback for a container that forgot to import PagosModule: a virtual booking fails and is
+ * compensated. AppModule always wires INICIADOR_PAGO to PagosService, so it is not used.
+ */
 export class PagoSinPasarela implements IniciadorPago {
   constructor() {
     new Logger(PagoSinPasarela.name).warn(
-      'Nadie provee INICIADOR_PAGO: toda reserva virtual se cancelará con 503 (PAG-2)',
+      'Nadie provee INICIADOR_PAGO: toda reserva virtual se cancelará con 503',
     );
   }
 

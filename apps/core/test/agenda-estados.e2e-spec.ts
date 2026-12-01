@@ -4,8 +4,9 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PACIENTES, USUARIOS } from '../prisma/seed/identidad';
 import { sembrarTodo } from '../prisma/seed/index';
-import { CitaInexistenteError, EstadoCitasService } from '../src/agenda';
+import { CitaInexistenteError, EstadoCitasService, INICIADOR_PAGO } from '../src/agenda';
 import { CABECERA_USUARIO_DEV } from '../src/identidad';
+import { PagosService } from '../src/pagos';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp } from './helpers/app';
 import { FranjasDePrueba } from './helpers/agenda';
@@ -117,7 +118,7 @@ describe('cambios de estado de la cita para el webhook de pago (e2e)', () => {
   });
 });
 
-describe('núcleo sin adaptador de pago (e2e)', () => {
+describe('núcleo con los adaptadores reales (e2e)', () => {
   let app: INestApplication;
   let franjas: FranjasDePrueba;
 
@@ -132,16 +133,8 @@ describe('núcleo sin adaptador de pago (e2e)', () => {
     await app.close();
   });
 
-  it('starts with the stand-in: a virtual booking is compensated with 503', async () => {
-    const franjaId = await franjas.crear({ modalidad: 'VIRTUAL' });
-
-    const { status } = await request(app.getHttpServer())
-      .post('/api/v1/citas')
-      .set(CABECERA_USUARIO_DEV, USUARIOS[0].correo)
-      .set('Idempotency-Key', randomUUID())
-      .send({ franjaId, modalidad: 'VIRTUAL' });
-
-    expect(status).toBe(503);
+  it('wires the payment port to the real PagosService', () => {
+    expect(app.get(INICIADOR_PAGO)).toBe(app.get(PagosService));
   });
 
   it('stores CitaConfirmada in the real outbox when a presencial cita is booked', async () => {
