@@ -85,6 +85,12 @@ export class CitasService {
     return citas.map(aVistaCita);
   }
 
+  /** Returns one cita only when it belongs to the patient who calls (RN-2). */
+  async consultarDelPaciente(pacienteId: string | null, idCita: string): Promise<VistaCita> {
+    const cita = await citaDelPaciente(this.prisma, pacienteId, idCita, SELECCION_CITA);
+    return aVistaCita(cita);
+  }
+
   /**
    * The patient cancels a cita of their own (FIN-6). Idempotent by state: a cita that is already
    * CANCELADA, for any reason, is answered as it is (creada: false) and publishes nothing more.

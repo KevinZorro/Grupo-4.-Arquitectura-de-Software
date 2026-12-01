@@ -52,6 +52,19 @@ export class CitasController {
     return this.citas.listarDelPaciente(pacienteDe(usuario));
   }
 
+  @Get(':idCita')
+  @ApiOperation({ summary: 'Consulta una cita del paciente que llama, con su estado' })
+  @ApiOkResponse({ standardSchema: vistaCitaSchema })
+  @ApiBadRequestResponse({ description: 'idCita no es un UUID' })
+  @ApiUnauthorizedResponse({ description: 'Falta autenticarse' })
+  @ApiNotFoundResponse({ description: 'La cita no existe o no es del paciente (RN-2)' })
+  consultar(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Param('idCita', { schema: z.uuid() }) idCita: string,
+  ): Promise<VistaCita> {
+    return this.citas.consultarDelPaciente(usuario.pacienteId, idCita);
+  }
+
   @Post()
   @ApiOperation({
     summary: 'Reserva una franja para el paciente que llama',

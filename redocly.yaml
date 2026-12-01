@@ -1,0 +1,8 @@
+extends:
+  - recommended
+
+rules:
+  # El contrato se valida en el repositorio; no se publica desde una licencia externa.
+  info-license: off
+  # localhost es intencional: este servidor solo documenta el entorno de desarrollo.
+  no-server-example.com: off
