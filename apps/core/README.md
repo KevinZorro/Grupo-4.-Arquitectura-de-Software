@@ -78,11 +78,11 @@ En un controlador, `@UsuarioActual()` entrega a quien llama (`id`, `correo`, `no
 
 ## Agenda (AGE-1 a AGE-3)
 
-| Ruta                     | Qué hace                                                                                                                                                 |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/franjas`    | Franjas libres y futuras. Filtros: `especialidadId`, `sedeId`, `profesionalId`, `modalidad`, `fecha` (`AAAA-MM-DD`, día de Colombia)                     |
-| `GET /api/v1/citas/mias` | Citas del paciente que llama, con su estado. Otro rol recibe 403                                                                                         |
-| `POST /api/v1/citas`     | Cabecera `Idempotency-Key` (UUID) y cuerpo `{ franjaId, modalidad }`. Virtual: `PENDIENTE_PAGO`, bloqueo de 15 min y `urlPago`. Presencial: `CONFIRMADA` |
+| Ruta                         | Qué hace                                                                                                                                                                                                                                                             |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/disponibilidad` | Franjas libres y futuras en `{ consultadaEn, franjas, siguiente }`. Filtros: `especialidadId`, `sedeId`, `profesionalId`, `modalidad`, `fecha` (`AAAA-MM-DD`, día de Colombia); `limite` (1 a 100, 50 por defecto) y `cursor` (el `siguiente` de la página anterior) |
+| `GET /api/v1/citas/mias`     | Citas del paciente que llama, con su estado. Otro rol recibe 403                                                                                                                                                                                                     |
+| `POST /api/v1/citas`         | Cabecera `Idempotency-Key` (UUID) y cuerpo `{ franjaId, modalidad }`. Virtual: `PENDIENTE_PAGO`, bloqueo de 15 min y `urlPago`. Presencial: `CONFIRMADA`                                                                                                             |
 
 - Estados y transiciones en `src/agenda/estado-cita.ts`; una transición inválida lanza `TransicionDeCitaInvalidaError`.
 - Una franja admite una sola cita que no esté `CANCELADA`: lo garantiza el índice único parcial `cita_franja_activa_key`

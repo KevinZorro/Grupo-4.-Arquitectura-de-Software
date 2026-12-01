@@ -13,7 +13,7 @@ const ANA = USUARIOS[0];
 const LUIS = USUARIOS[1];
 const PROFESIONAL = USUARIOS.find((u) => u.rol === 'PROFESIONAL')!;
 
-describe('consulta de franjas y de mis citas (e2e)', () => {
+describe('disponibilidad y mis citas (e2e)', () => {
   let app: INestApplication;
   let franjas: FranjasDePrueba;
   let libre: string;
@@ -26,6 +26,31 @@ describe('consulta de franjas y de mis citas (e2e)', () => {
     request(app.getHttpServer()).get(`/api/v1/${ruta}`).set(CABECERA_USUARIO_DEV, correo);
 
   const idsDe = (body: { id: string }[]) => body.map((franja) => franja.id);
+
+  /** Only the franjas of the page, for the tests that do not look at the envelope. */
+  const franjasDe = async (consulta: string) =>
+    (await get(`disponibilidad?${consulta}`).expect(200)).body.franjas;
+
+  /** Walks every page with this limite until `siguiente` is null; `entrePaginas` runs after the first. */
+  const recorrer = async (
+    consulta: string,
+    limite: number,
+    entrePaginas?: () => Promise<unknown>,
+  ) => {
+    const vistas: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const deCursor: string = cursor ? `&cursor=${cursor}` : '';
+      const ruta = `disponibilidad?${consulta}&limite=${limite}${deCursor}`;
+      const { body }: { body: { franjas: { id: string }[]; siguiente: string | null } } =
+        await get(ruta).expect(200);
+      expect(body.franjas.length).toBeLessThanOrEqual(limite);
+      vistas.push(...idsDe(body.franjas));
+      cursor = body.siguiente;
+      if (vistas.length === limite) await entrePaginas?.();
+    } while (cursor);
+    return vistas;
+  };
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -49,15 +74,17 @@ describe('consulta de franjas y de mis citas (e2e)', () => {
     await app.close();
   });
 
-  describe('GET /api/v1/franjas', () => {
+  describe('GET /api/v1/disponibilidad', () => {
     it('lists the free franjas of the day: one held by a live cita is gone, a cancelled one is back', async () => {
-      const { body } = await get(`franjas?fecha=${franjas.fecha}`).expect(200);
+      const { body } = await get(`disponibilidad?fecha=${franjas.fecha}`).expect(200);
 
-      expect(idsDe(body)).toEqual([libre, presencial, liberada, deOtroProfesional]);
+      expect(idsDe(body.franjas)).toEqual([libre, presencial, liberada, deOtroProfesional]);
+      expect(body.siguiente).toBeNull();
+      expect(Math.abs(Date.parse(body.consultadaEn) - Date.now())).toBeLessThan(60_000);
     });
 
     it('shows the sede, the profesional and the especialidad, with instants in UTC', async () => {
-      const { body } = await get(`franjas?fecha=${franjas.fecha}&modalidad=PRESENCIAL`).expect(200);
+      const body = await franjasDe(`fecha=${franjas.fecha}&modalidad=PRESENCIAL`);
 
       expect(body).toEqual([
         {
@@ -81,7 +108,7 @@ describe('consulta de franjas y de mis citas (e2e)', () => {
       ['especialidadId', ESPECIALIDADES[1].id, () => [deOtroProfesional]],
       ['modalidad', 'VIRTUAL', () => [libre, liberada, deOtroProfesional]],
     ])('filters by %s', async (filtro, valor, esperadas) => {
-      const { body } = await get(`franjas?fecha=${franjas.fecha}&${filtro}=${valor}`).expect(200);
+      const body = await franjasDe(`fecha=${franjas.fecha}&${filtro}=${valor}`);
 
       expect(idsDe(body)).toEqual(esperadas());
     });
@@ -92,7 +119,7 @@ describe('consulta de franjas y de mis citas (e2e)', () => {
         where: { iniciaEn: { lt: new Date() } },
         select: { id: true },
       });
-      const { body } = await get(`franjas?profesionalId=${PROFESIONALES[0].id}`).expect(200);
+      const body = await franjasDe(`profesionalId=${PROFESIONALES[0].id}&limite=100`);
 
       expect(body.every((f: { iniciaEn: string }) => new Date(f.iniciaEn) > new Date())).toBe(true);
       if (pasada) {
@@ -106,12 +133,62 @@ describe('consulta de franjas y de mis citas (e2e)', () => {
       ['an id that is not a UUID', 'sedeId=12'],
       ['an unknown modalidad', 'modalidad=DOMICILIO'],
       ['an unknown filter', 'motivo=dolor'],
-    ])('answers 400 for %s', async (_caso, consulta) => {
-      expect((await get(`franjas?${consulta}`)).status).toBe(400);
+      ['numbered pages', 'page=2'],
+      ['limite 0', 'limite=0'],
+      ['limite 101', 'limite=101'],
+      ['a limite that is not an integer', 'limite=2.5'],
+      ['an invented cursor', 'cursor=bm8tZXMtdW4tY3Vyc29y'],
+      ['a cursor that is not base64', 'cursor=%%%'],
+    ])('answers 400 solicitud-invalida for %s', async (_caso, consulta) => {
+      const respuesta = await get(`disponibilidad?${consulta}`);
+
+      expect(respuesta.status).toBe(400);
+      expect(respuesta.body.type).toMatch(/solicitud-invalida$/);
+    });
+
+    it('answers 400 for a cursor altered by the client', async () => {
+      const { body } = await get(`disponibilidad?fecha=${franjas.fecha}&limite=1`).expect(200);
+      const alterado = body.siguiente.slice(0, -3) + 'xyz';
+
+      expect((await get(`disponibilidad?fecha=${franjas.fecha}&cursor=${alterado}`)).status).toBe(
+        400,
+      );
+    });
+
+    it('walks every page once, in order, matching the full query', async () => {
+      const todas = idsDe(await franjasDe(`fecha=${franjas.fecha}`));
+
+      expect(await recorrer(`fecha=${franjas.fecha}`, 1)).toEqual(todas);
+      expect(await recorrer(`fecha=${franjas.fecha}`, 3)).toEqual(todas);
+    });
+
+    it('neither skips nor repeats a franja when another one is taken between two pages', async () => {
+      const otro = new FranjasDePrueba(app.get(PrismaService));
+      const ids = [await otro.crear(), await otro.crear(), await otro.crear(), await otro.crear()];
+      try {
+        // After the first page [0, 1], ids[2] is booked: the walk continues with ids[3].
+        const vistas = await recorrer(`fecha=${otro.fecha}`, 2, () =>
+          otro.citar(ids[2], PACIENTES[0].id, 'PENDIENTE_PAGO'),
+        );
+
+        expect(vistas).toEqual([ids[0], ids[1], ids[3]]);
+      } finally {
+        await otro.limpiar();
+      }
+    });
+
+    it('answers an empty page when nothing is free', async () => {
+      const { body } = await get('disponibilidad?fecha=2020-01-01').expect(200);
+
+      expect(body).toEqual({ consultadaEn: expect.any(String), franjas: [], siguiente: null });
+    });
+
+    it('no longer serves /franjas', async () => {
+      expect((await get('franjas')).status).toBe(404);
     });
 
     it('asks who is calling', async () => {
-      expect((await request(app.getHttpServer()).get('/api/v1/franjas')).status).toBe(401);
+      expect((await request(app.getHttpServer()).get('/api/v1/disponibilidad')).status).toBe(401);
     });
   });
 

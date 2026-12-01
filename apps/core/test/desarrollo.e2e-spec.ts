@@ -49,16 +49,19 @@ describe('núcleo en desarrollo (e2e)', () => {
 
   it('documents the agenda routes with their filters and responses', async () => {
     const { body } = await request(app.getHttpServer()).get('/docs-json').expect(200);
-    const franjas = body.paths['/api/v1/franjas'].get;
+    const disponibilidad = body.paths['/api/v1/disponibilidad'].get;
 
-    expect(franjas.parameters.map((p: { name: string }) => p.name).sort()).toEqual([
+    expect(disponibilidad.operationId).toBe('consultarDisponibilidad');
+    expect(disponibilidad.parameters.map((p: { name: string }) => p.name).sort()).toEqual([
+      'cursor',
       'especialidadId',
       'fecha',
+      'limite',
       'modalidad',
       'profesionalId',
       'sedeId',
     ]);
-    expect(franjas.responses['200'].content['application/json'].schema).toBeDefined();
+    expect(disponibilidad.responses['200'].content['application/json'].schema).toBeDefined();
     expect(body.paths['/api/v1/citas/mias'].get.responses['200']).toBeDefined();
   });
 

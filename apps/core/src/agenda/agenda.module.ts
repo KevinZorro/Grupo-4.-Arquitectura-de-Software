@@ -2,8 +2,8 @@ import { Module } from '@nestjs/common';
 import { CitasController } from './citas.controller';
 import { CitasService } from './citas.service';
 import { EstadoCitasService } from './estado-citas.service';
-import { FranjasController } from './franjas.controller';
-import { FranjasService } from './franjas.service';
+import { DisponibilidadController } from './disponibilidad.controller';
+import { DisponibilidadService } from './disponibilidad.service';
 
 /**
  * Scheduling: sedes, especialidades, profesionales, franjas and citas (tasks AGE-*).
@@ -14,8 +14,8 @@ import { FranjasService } from './franjas.service';
  * module (see puertos.ts).
  */
 @Module({
-  controllers: [FranjasController, CitasController],
-  providers: [FranjasService, CitasService, EstadoCitasService],
+  controllers: [DisponibilidadController, CitasController],
+  providers: [DisponibilidadService, CitasService, EstadoCitasService],
   exports: [EstadoCitasService],
 })
 export class AgendaModule {}
