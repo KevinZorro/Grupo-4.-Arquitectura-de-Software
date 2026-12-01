@@ -53,15 +53,59 @@ export class EstadoCitasService {
     return this.cancelar(tx, idCita, 'FALLA_INICIO_PAGO');
   }
 
+  /**
+   * The hold ran out (RN-1): 15 minutes without an approved payment. Same answer as above, so the
+   * job that expires holds can run twice, or meet a webhook, without a second event.
+   */
+  cancelarPorVencimiento(tx: Prisma.TransactionClient, idCita: string): Promise<boolean> {
+    return this.cancelar(tx, idCita, 'BLOQUEO_VENCIDO');
+  }
+
+  /**
+   * The patient cancels (FIN-6): from PENDIENTE_PAGO or CONFIRMADA, unlike the cancellations above,
+   * which only leave PENDIENTE_PAGO. Answers false and queues nothing when the cita was already
+   * CANCELADA, so two cancellations at once publish a single CitaCancelada.
+   */
+  async cancelarPorPaciente(tx: Prisma.TransactionClient, idCita: string): Promise<boolean> {
+    const cita = await tx.cita.findUnique({ where: { id: idCita }, select: { pacienteId: true } });
+    if (!cita) {
+      throw new CitaInexistenteError(idCita);
+    }
+    const motivo = 'CANCELADA_POR_PACIENTE';
+    const { count } = await tx.cita.updateMany({
+      where: { id: idCita, estado: { in: [EstadoCita.PENDIENTE_PAGO, EstadoCita.CONFIRMADA] } },
+      data: {
+        estado: EstadoCita.CANCELADA,
+        motivoCancelacion: motivo,
+        canceladaEn: new Date(),
+        bloqueoVenceEn: null,
+      },
+    });
+    if (count === 0) {
+      return false;
+    }
+    await this.bandeja.encolar(tx, {
+      clave: 'cita.cancelada',
+      datos: { idCita, idPaciente: cita.pacienteId, motivo },
+    });
+    return true;
+  }
+
   private cancelar(
     tx: Prisma.TransactionClient,
     idCita: string,
-    motivo: 'FALLA_INICIO_PAGO' | 'PAGO_RECHAZADO',
+    motivo: Extract<EventoDeCita, { clave: 'cita.cancelada' }>['datos']['motivo'],
   ): Promise<boolean> {
-    return this.salirDePendiente(tx, idCita, EstadoCita.CANCELADA, (cita) => ({
-      clave: 'cita.cancelada',
-      datos: { idCita: cita.idCita, idPaciente: cita.idPaciente, motivo },
-    }));
+    return this.salirDePendiente(
+      tx,
+      idCita,
+      EstadoCita.CANCELADA,
+      (cita) => ({
+        clave: 'cita.cancelada',
+        datos: { idCita: cita.idCita, idPaciente: cita.idPaciente, motivo },
+      }),
+      { motivoCancelacion: motivo, canceladaEn: new Date() },
+    );
   }
 
   /**
@@ -73,6 +117,8 @@ export class EstadoCitasService {
     idCita: string,
     hacia: EstadoCita,
     evento: (cita: CitaParaEvento) => EventoDeCita,
+    /** Stored in the same update, so a cancelled cita never lacks its reason. */
+    cambios: Prisma.CitaUncheckedUpdateManyInput = {},
   ): Promise<boolean> {
     const cita = await tx.cita.findUnique({
       where: { id: idCita },
@@ -86,7 +132,7 @@ export class EstadoCitasService {
     }
     const { count } = await tx.cita.updateMany({
       where: { id: idCita, estado: EstadoCita.PENDIENTE_PAGO },
-      data: { estado: transicionar(cita.estado, hacia), bloqueoVenceEn: null },
+      data: { ...cambios, estado: transicionar(cita.estado, hacia), bloqueoVenceEn: null },
     });
     if (count === 0) {
       return false;

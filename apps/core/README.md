@@ -82,13 +82,15 @@ En un controlador, `@UsuarioActual()` entrega a quien llama (`id`, `correo`, `no
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/v1/disponibilidad` | Franjas libres y futuras en `{ consultadaEn, franjas, siguiente }`. Filtros: `especialidadId`, `sedeId`, `profesionalId`, `modalidad`, `fecha` (`AAAA-MM-DD`, día de Colombia); `limite` (1 a 100, 50 por defecto) y `cursor` (el `siguiente` de la página anterior) |
 | `GET /api/v1/citas/mias`     | Citas del paciente que llama, con su estado. Otro rol recibe 403                                                                                                                                                                                                     |
-| `POST /api/v1/citas`         | Cabecera `Idempotency-Key` (UUID) y cuerpo `{ franjaId, modalidad }`. Virtual: `PENDIENTE_PAGO`, bloqueo de 15 min y `urlPago`. Presencial: `CONFIRMADA`                                                                                                             |
+| `POST /api/v1/citas`         | Cabecera `Idempotency-Key` (UUID) y cuerpo `{ franjaId, modalidad }`. Virtual: `PENDIENTE_PAGO`, bloqueo de 15 min y `urlPago`. Presencial: `CONFIRMADA`. Crea con 201 y `Location`; repetir la misma clave responde 200                                             |
 
 - Estados y transiciones en `src/agenda/estado-cita.ts`; una transición inválida lanza `TransicionDeCitaInvalidaError`.
 - Una franja admite una sola cita que no esté `CANCELADA`: lo garantiza el índice único parcial `cita_franja_activa_key`
-  de la migración, no el código. Dos pacientes que piden la misma franja reciben un 201 y un 409.
-- La misma `Idempotency-Key` del mismo paciente devuelve la misma cita; con otra franja responde 422.
-- Si el pago no arranca, la cita pasa a `CANCELADA` (motivo `FALLA_INICIO_PAGO`), la franja queda libre y se responde 503.
+  de la migración, no el código. Dos pacientes que piden la misma franja reciben un 201 y un 409 `franja-tomada`.
+- La misma `Idempotency-Key` del mismo paciente devuelve la misma cita con 200; con otra franja responde 422
+  `clave-reutilizada`.
+- Si el pago no arranca, la cita pasa a `CANCELADA` (motivo `FALLA_INICIO_PAGO`), la franja queda libre y se responde
+  503 `pasarela-no-disponible`.
 - La semilla crea franjas de lunes a viernes de las dos próximas semanas: 8:00 y 8:30 presenciales y 10:00 y 10:30
   virtuales, hora de Colombia, guardadas en UTC. Repetirla solo agrega los días que falten.
 
@@ -96,14 +98,13 @@ En un controlador, `@UsuarioActual()` entrega a quien llama (`id`, `correo`, `no
 `src/agenda/index.ts`: `BANDEJA_SALIDA` (`encolar(tx, evento)` dentro de la transacción de quien llama) e
 `INICIADOR_PAGO` (`iniciarPago(idCita, monto) -> { idTransaccion, urlPago }`, idempotente por `idCita`). La agenda no
 provee esos tokens: los exporta el módulo dueño desde un módulo `@Global()`, y así pagos puede importar la agenda sin un
-ciclo. `BandejaSalidaModule` ya exporta el suyo; PAG-2 debe agregar en `PagosModule`, marcado `@Global()`:
+ciclo. `BandejaSalidaModule` exporta el suyo y `PagosModule`, también global, registra el otro:
 
 ```ts
 { provide: INICIADOR_PAGO, useExisting: PagosService }
 ```
 
-Hasta entonces la agenda usa un suplente y lo avisa en el log al arrancar: toda reserva virtual se compensa con 503. El
-copago de la cita virtual se guarda en `cita.copago_cop` al reservar (`COPAGO_CITA_VIRTUAL_COP`, un valor ficticio de
+El copago de la cita virtual se guarda en `cita.copago_cop` al reservar (`COPAGO_CITA_VIRTUAL_COP`, un valor ficticio de
 20.000 COP).
 
 **Para el webhook (PAG-3).** `AgendaModule` exporta `EstadoCitasService`. Sus métodos reciben la transacción de quien

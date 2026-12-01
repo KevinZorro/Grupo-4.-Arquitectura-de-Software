@@ -213,6 +213,18 @@ describe('disponibilidad y mis citas (e2e)', () => {
       expect(idsDe(deAna.map((c: { franja: { id: string } }) => c.franja))).not.toContain(tomada);
     });
 
+    it('says why and when a cita was cancelled, and null for one that was not', async () => {
+      const { body } = await get('citas/mias', LUIS.correo).expect(200);
+
+      const deLaFranja = (id: string) =>
+        body.find((cita: { franja: { id: string } }) => cita.franja.id === id);
+      expect(deLaFranja(liberada).cancelacion).toEqual({
+        motivo: 'PAGO_RECHAZADO',
+        canceladaEn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
+      });
+      expect(deLaFranja(tomada).cancelacion).toBeNull();
+    });
+
     it('is only for patients', async () => {
       expect((await get('citas/mias', PROFESIONAL.correo)).status).toBe(403);
     });

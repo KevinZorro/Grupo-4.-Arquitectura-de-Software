@@ -1,20 +1,13 @@
-import {
-  ConflictException,
-  Inject,
-  Injectable,
-  Logger,
-  NotFoundException,
-  Optional,
-  ServiceUnavailableException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { z } from 'zod';
 import { Prisma } from '../generated/prisma/client';
 import { EstadoCita, type Modalidad } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
+import { ProblemaHttp } from '../problemas';
+import { citaDelPaciente } from './cita-del-paciente';
 import { EstadoCitasService } from './estado-citas.service';
 import { INICIADOR_PAGO, PagoSinPasarela, type IniciadorPago } from './puertos';
-import { aVistaFranja, SELECCION_FRANJA, vistaFranjaSchema } from './vista-franja';
+import { aVistaCita, SELECCION_CITA, type VistaCita } from './vista-cita';
 
 /** How long a virtual cita holds its franja while the patient pays (docs/flujo, step 2). */
 export const BLOQUEO_PAGO_MS = 15 * 60_000;
@@ -26,16 +19,6 @@ export const BLOQUEO_PAGO_MS = 15 * 60_000;
 // ponytail: one flat fee; a tariff per especialidad or affiliation replaces it when billing lands.
 export const COPAGO_CITA_VIRTUAL_COP = 20_000;
 
-export const vistaCitaSchema = z.object({
-  id: z.uuid(),
-  estado: z.enum(EstadoCita),
-  /** Until when the franja is held for the payment; null once the cita leaves PENDIENTE_PAGO. */
-  bloqueoVenceEn: z.iso.datetime().nullable(),
-  franja: vistaFranjaSchema,
-});
-
-export type VistaCita = z.infer<typeof vistaCitaSchema>;
-
 /** Plan §7.5: a virtual cita answers with its hold and payment link, a presencial one without. */
 export const reservaSchema = z.object({
   id: z.uuid(),
@@ -45,6 +28,18 @@ export const reservaSchema = z.object({
 });
 
 export type Reserva = z.infer<typeof reservaSchema>;
+
+/** `creada` is false when the same Idempotency-Key already had a cita: the answer is a 200. */
+export interface ResultadoReserva {
+  reserva: Reserva;
+  creada: boolean;
+}
+
+/** The cita after the cancellation, and whether this request is the one that cancelled it. */
+export interface Cancelacion {
+  cita: VistaCita;
+  creada: boolean;
+}
 
 export interface SolicitudReserva {
   franjaId: string;
@@ -84,37 +79,60 @@ export class CitasService {
   async listarDelPaciente(pacienteId: string): Promise<VistaCita[]> {
     const citas = await this.prisma.cita.findMany({
       where: { pacienteId },
-      select: {
-        id: true,
-        estado: true,
-        bloqueoVenceEn: true,
-        franja: { select: SELECCION_FRANJA },
-      },
+      select: SELECCION_CITA,
       orderBy: [{ franja: { iniciaEn: 'desc' } }, { creadoEn: 'desc' }],
     });
-    return citas.map(({ franja, bloqueoVenceEn, ...cita }) => ({
-      ...cita,
-      bloqueoVenceEn: bloqueoVenceEn?.toISOString() ?? null,
-      franja: aVistaFranja(franja),
-    }));
+    return citas.map(aVistaCita);
+  }
+
+  /**
+   * The patient cancels a cita of their own (FIN-6). Idempotent by state: a cita that is already
+   * CANCELADA, for any reason, is answered as it is (creada: false) and publishes nothing more.
+   */
+  async cancelarPorPaciente(
+    pacienteId: string | null,
+    idCita: string,
+    ahora = new Date(),
+  ): Promise<Cancelacion> {
+    const cita = await citaDelPaciente(this.prisma, pacienteId, idCita, SELECCION_CITA);
+    if (cita.estado === EstadoCita.CANCELADA) {
+      return { cita: aVistaCita(cita), creada: false };
+    }
+    // Una cita que ya empezó no libera nada: la franja no la puede usar otro paciente.
+    if (cita.franja.iniciaEn <= ahora) {
+      throw new ProblemaHttp('cita-no-cancelable', 'La franja de la cita ya empezó.');
+    }
+    const creada = await this.prisma.$transaction((tx) =>
+      this.estados.cancelarPorPaciente(tx, idCita),
+    );
+    // Read again: if another request cancelled it first, this one answers what that one stored.
+    const cancelada = await this.prisma.cita.findUniqueOrThrow({
+      where: { id: idCita },
+      select: SELECCION_CITA,
+    });
+    return { cita: aVistaCita(cancelada), creada };
   }
 
   /**
    * Books the franja for the patient (docs/flujo-agendar-cita-virtual.md, steps 1 to 3). The same
-   * Idempotency-Key always answers the same cita. The database, not this code, keeps a franja to
-   * one live cita, so two patients racing for it get one 201 and one 409.
+   * Idempotency-Key always answers the same cita, and `creada` tells the controller whether this
+   * request made it (201) or repeated an earlier one (200). The database, not this code, keeps a
+   * franja to one live cita, so two patients racing for it get one 201 and one 409.
    */
   async reservar(
     pacienteId: string,
     claveIdempotencia: string,
     solicitud: SolicitudReserva,
     ahora = new Date(),
-  ): Promise<Reserva> {
+  ): Promise<ResultadoReserva> {
     const previa = await this.buscarPorClave(pacienteId, claveIdempotencia);
-    const cita = previa
-      ? this.comoRepeticion(previa, solicitud)
-      : await this.crear(pacienteId, claveIdempotencia, solicitud, ahora);
-    return this.responder(cita);
+    if (previa) {
+      const reserva = await this.responder(this.comoRepeticion(previa, solicitud));
+      return { reserva, creada: false };
+    }
+    const { cita, creada } = await this.crear(pacienteId, claveIdempotencia, solicitud, ahora);
+    const reserva = await this.responder(cita);
+    return { reserva, creada };
   }
 
   private buscarPorClave(pacienteId: string, claveIdempotencia: string) {
@@ -126,8 +144,9 @@ export class CitasService {
 
   private comoRepeticion(previa: CitaReservada, solicitud: SolicitudReserva): CitaReservada {
     if (previa.franjaId !== solicitud.franjaId || previa.franja.modalidad !== solicitud.modalidad) {
-      throw new UnprocessableEntityException(
-        'La Idempotency-Key ya se usó para otra solicitud; genere una nueva',
+      throw new ProblemaHttp(
+        'clave-reutilizada',
+        'Esa clave reservó otra franja u otra modalidad. Genere una clave nueva.',
       );
     }
     return previa;
@@ -138,12 +157,12 @@ export class CitasService {
     claveIdempotencia: string,
     solicitud: SolicitudReserva,
     ahora: Date,
-  ): Promise<CitaReservada> {
+  ): Promise<{ cita: CitaReservada; creada: boolean }> {
     await this.validarFranja(solicitud, ahora);
     const esVirtual = solicitud.modalidad === 'VIRTUAL';
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        const cita = await tx.cita.create({
+      const cita = await this.prisma.$transaction(async (tx) => {
+        const creada = await tx.cita.create({
           data: {
             franjaId: solicitud.franjaId,
             pacienteId,
@@ -157,13 +176,14 @@ export class CitasService {
         // A presencial cita needs no payment, so it is confirmed and announced right away.
         if (!esVirtual) {
           await this.estados.anunciarConfirmada(tx, {
-            idCita: cita.id,
+            idCita: creada.id,
             idPaciente: pacienteId,
             modalidad: solicitud.modalidad,
           });
         }
-        return cita;
+        return creada;
       });
+      return { cita, creada: true };
     } catch (error) {
       if (!esViolacionDeUnicidad(error)) {
         throw error;
@@ -171,9 +191,12 @@ export class CitasService {
       // Either this very request arrived twice at once, or another patient took the franja.
       const ganadora = await this.buscarPorClave(pacienteId, claveIdempotencia);
       if (ganadora) {
-        return this.comoRepeticion(ganadora, solicitud);
+        return { cita: this.comoRepeticion(ganadora, solicitud), creada: false };
       }
-      throw new ConflictException('La franja ya está tomada; elija otra');
+      throw new ProblemaHttp(
+        'franja-tomada',
+        'Otro paciente la reservó o la tiene retenida mientras paga. Elija otra en /disponibilidad.',
+      );
     }
   }
 
@@ -183,13 +206,16 @@ export class CitasService {
       select: { modalidad: true, iniciaEn: true },
     });
     if (!franja) {
-      throw new NotFoundException('La franja no existe');
+      throw new ProblemaHttp('franja-no-encontrada', 'No hay una franja activa con ese franjaId.');
     }
     if (franja.iniciaEn <= ahora) {
-      throw new UnprocessableEntityException('La franja ya empezó; elija otra');
+      throw new ProblemaHttp('franja-iniciada', 'Elija una franja que no haya empezado.');
     }
     if (franja.modalidad !== modalidad) {
-      throw new UnprocessableEntityException(`La franja es ${franja.modalidad}, no ${modalidad}`);
+      throw new ProblemaHttp(
+        'modalidad-distinta',
+        `La franja es ${franja.modalidad} y la solicitud pide ${modalidad}.`,
+      );
     }
   }
 
@@ -214,8 +240,9 @@ export class CitasService {
       );
       // Compensation of step 3. If a payment was confirmed meanwhile, nothing is undone.
       await this.prisma.$transaction((tx) => this.estados.cancelarPorFallaDeInicio(tx, cita.id));
-      throw new ServiceUnavailableException(
-        'La pasarela de pagos no respondió; la cita quedó cancelada y la franja libre',
+      throw new ProblemaHttp(
+        'pasarela-no-disponible',
+        'La cita quedó cancelada y la franja libre. Intente de nuevo con una Idempotency-Key nueva.',
       );
     }
   }

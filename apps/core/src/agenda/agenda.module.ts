@@ -1,9 +1,10 @@
 import { Module } from '@nestjs/common';
 import { CitasController } from './citas.controller';
 import { CitasService } from './citas.service';
-import { EstadoCitasService } from './estado-citas.service';
 import { DisponibilidadController } from './disponibilidad.controller';
 import { DisponibilidadService } from './disponibilidad.service';
+import { EstadoCitasService } from './estado-citas.service';
+import { VencimientoRetencionesService } from './vencimiento-retenciones.service';
 
 /**
  * Scheduling: sedes, especialidades, profesionales, franjas and citas (tasks AGE-*).
@@ -15,7 +16,12 @@ import { DisponibilidadService } from './disponibilidad.service';
  */
 @Module({
   controllers: [DisponibilidadController, CitasController],
-  providers: [DisponibilidadService, CitasService, EstadoCitasService],
-  exports: [EstadoCitasService],
+  providers: [
+    DisponibilidadService,
+    CitasService,
+    EstadoCitasService,
+    VencimientoRetencionesService,
+  ],
+  exports: [EstadoCitasService, VencimientoRetencionesService],
 })
 export class AgendaModule {}

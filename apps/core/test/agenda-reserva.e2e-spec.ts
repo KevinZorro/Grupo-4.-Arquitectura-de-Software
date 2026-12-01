@@ -7,6 +7,7 @@ import { sembrarTodo } from '../prisma/seed/index';
 import { COPAGO_CITA_VIRTUAL_COP } from '../src/agenda/citas.service';
 import { CABECERA_USUARIO_DEV } from '../src/identidad';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { BASE_TIPO_PROBLEMA } from '../src/problemas/catalogo';
 import { createTestApp } from './helpers/app';
 import { FranjasDePrueba } from './helpers/agenda';
 import {
@@ -19,6 +20,8 @@ import {
 const ANA = USUARIOS[0];
 const LUIS = USUARIOS[1];
 const PROFESIONAL = USUARIOS.find((u) => u.rol === 'PROFESIONAL')!;
+
+const problema = (slug: string) => `${BASE_TIPO_PROBLEMA}${slug}`;
 
 describe('reserva de una franja (e2e)', () => {
   let app: INestApplication;
@@ -56,7 +59,7 @@ describe('reserva de una franja (e2e)', () => {
       const franjaId = await franjas.crear({ modalidad: 'VIRTUAL' });
       const antes = Date.now();
 
-      const { body } = await reservar({ franjaId, modalidad: 'VIRTUAL' }).expect(201);
+      const { body, headers } = await reservar({ franjaId, modalidad: 'VIRTUAL' }).expect(201);
 
       expect(body).toEqual({
         id: expect.any(String),
@@ -64,6 +67,7 @@ describe('reserva de una franja (e2e)', () => {
         bloqueoVenceEn: expect.any(String),
         urlPago: `http://localhost:4000/pagar/${body.id}`,
       });
+      expect(headers.location).toBe(`/api/v1/citas/${body.id}`);
       const vence = Date.parse(body.bloqueoVenceEn) - antes;
       expect(vence).toBeGreaterThanOrEqual(15 * 60_000 - 1_000);
       expect(vence).toBeLessThanOrEqual(15 * 60_000 + 5_000);
@@ -75,16 +79,35 @@ describe('reserva de una franja (e2e)', () => {
 
     it('cancels the cita, frees the franja and answers 503 when the payment cannot start', async () => {
       const franjaId = await franjas.crear({ modalidad: 'VIRTUAL' });
+      const clave = randomUUID();
       pago.iniciarPago.mockRejectedValue(new Error('timeout de 5 s'));
 
-      expect((await reservar({ franjaId, modalidad: 'VIRTUAL' })).status).toBe(503);
+      const fallo = await reservar({ franjaId, modalidad: 'VIRTUAL' }, { clave });
+      expect(fallo.status).toBe(503);
+      expect(fallo.body).toMatchObject({
+        type: problema('pasarela-no-disponible'),
+        status: 503,
+      });
 
       const [cita] = await citasDe(franjaId);
-      expect(cita).toMatchObject({ estado: 'CANCELADA', bloqueoVenceEn: null });
+      expect(cita).toMatchObject({
+        estado: 'CANCELADA',
+        bloqueoVenceEn: null,
+        motivoCancelacion: 'FALLA_INICIO_PAGO',
+        canceladaEn: expect.any(Date),
+      });
       expect(bandeja.encolar).toHaveBeenCalledWith(expect.anything(), {
         clave: 'cita.cancelada',
         datos: { idCita: cita.id, idPaciente: PACIENTES[0].id, motivo: 'FALLA_INICIO_PAGO' },
       });
+      expect(pago.iniciarPago).toHaveBeenCalledTimes(1);
+
+      // Repeating with the same key answers the cancelled cita (200) and does not call the gateway.
+      const repetida = await reservar({ franjaId, modalidad: 'VIRTUAL' }, { clave }).expect(200);
+      expect(repetida.body).toEqual({ id: cita.id, estado: 'CANCELADA' });
+      expect(repetida.headers.location).toBeUndefined();
+      expect(pago.iniciarPago).toHaveBeenCalledTimes(1);
+
       // Freed: once the gateway answers again, another patient can take it.
       pago.iniciarPago.mockResolvedValue({
         idTransaccion: 'tx-otra',
@@ -98,9 +121,10 @@ describe('reserva de una franja (e2e)', () => {
     it('is confirmed at once and announces CitaConfirmada through the outbox', async () => {
       const franjaId = await franjas.crear({ modalidad: 'PRESENCIAL' });
 
-      const { body } = await reservar({ franjaId, modalidad: 'PRESENCIAL' }).expect(201);
+      const { body, headers } = await reservar({ franjaId, modalidad: 'PRESENCIAL' }).expect(201);
 
       expect(body).toEqual({ id: expect.any(String), estado: 'CONFIRMADA' });
+      expect(headers.location).toBe(`/api/v1/citas/${body.id}`);
       // Paid at the sede, so nothing is charged online.
       expect((await citasDe(franjaId))[0].copagoCop).toBeNull();
       expect(pago.iniciarPago).not.toHaveBeenCalled();
@@ -121,18 +145,20 @@ describe('reserva de una franja (e2e)', () => {
   });
 
   describe('Idempotency-Key', () => {
-    it('answers the same cita when the same request comes again', async () => {
+    it('answers 201 and then 200 with the same cita when the same request comes again', async () => {
       const franjaId = await franjas.crear({ modalidad: 'VIRTUAL' });
       const clave = randomUUID();
 
       const primera = await reservar({ franjaId, modalidad: 'VIRTUAL' }, { clave }).expect(201);
-      const segunda = await reservar({ franjaId, modalidad: 'VIRTUAL' }, { clave }).expect(201);
+      const segunda = await reservar({ franjaId, modalidad: 'VIRTUAL' }, { clave }).expect(200);
 
       expect(segunda.body).toEqual(primera.body);
+      expect(primera.headers.location).toBe(`/api/v1/citas/${primera.body.id}`);
+      expect(segunda.headers.location).toBeUndefined();
       expect(await citasDe(franjaId)).toHaveLength(1);
     });
 
-    it('answers the same cita when both copies arrive at the same time', async () => {
+    it('answers one 201 and one 200 when both copies arrive at the same time', async () => {
       const franjaId = await franjas.crear({ modalidad: 'PRESENCIAL' });
       const clave = randomUUID();
 
@@ -141,7 +167,7 @@ describe('reserva de una franja (e2e)', () => {
         reservar({ franjaId, modalidad: 'PRESENCIAL' }, { clave }),
       ]);
 
-      expect(respuestas.map((r) => r.status)).toEqual([201, 201]);
+      expect(respuestas.map((r) => r.status).sort()).toEqual([200, 201]);
       expect(respuestas[0].body.id).toBe(respuestas[1].body.id);
       expect(await citasDe(franjaId)).toHaveLength(1);
     });
@@ -152,9 +178,10 @@ describe('reserva de una franja (e2e)', () => {
       const otra = await franjas.crear({ modalidad: 'VIRTUAL' });
       await reservar({ franjaId: primera, modalidad: 'VIRTUAL' }, { clave }).expect(201);
 
-      expect((await reservar({ franjaId: otra, modalidad: 'VIRTUAL' }, { clave })).status).toBe(
-        422,
-      );
+      const respuesta = await reservar({ franjaId: otra, modalidad: 'VIRTUAL' }, { clave });
+
+      expect(respuesta.status).toBe(422);
+      expect(respuesta.body).toMatchObject({ type: problema('clave-reutilizada'), status: 422 });
     });
 
     it.each([
@@ -163,7 +190,10 @@ describe('reserva de una franja (e2e)', () => {
     ])('answers 400 when the key is %s', async (_caso, clave) => {
       const franjaId = await franjas.crear();
 
-      expect((await reservar({ franjaId, modalidad: 'VIRTUAL' }, { clave })).status).toBe(400);
+      const respuesta = await reservar({ franjaId, modalidad: 'VIRTUAL' }, { clave });
+
+      expect(respuesta.status).toBe(400);
+      expect(respuesta.body).toMatchObject({ type: problema('solicitud-invalida'), status: 400 });
     });
   });
 
@@ -177,6 +207,10 @@ describe('reserva de una franja (e2e)', () => {
       ]);
 
       expect(respuestas.map((r) => r.status).sort()).toEqual([201, 409]);
+      expect(respuestas.find((r) => r.status === 409)?.body).toMatchObject({
+        type: problema('franja-tomada'),
+        status: 409,
+      });
       expect(await citasDe(franjaId)).toHaveLength(1);
     });
 
@@ -184,19 +218,28 @@ describe('reserva de una franja (e2e)', () => {
       const franjaId = await franjas.crear({ modalidad: 'VIRTUAL' });
       await reservar({ franjaId, modalidad: 'VIRTUAL' }, { correo: LUIS.correo }).expect(201);
 
-      expect((await reservar({ franjaId, modalidad: 'VIRTUAL' })).status).toBe(409);
+      const respuesta = await reservar({ franjaId, modalidad: 'VIRTUAL' });
+
+      expect(respuesta.status).toBe(409);
+      expect(respuesta.body).toMatchObject({ type: problema('franja-tomada'), status: 409 });
     });
   });
 
   describe('rejects', () => {
     it('a franja that does not exist', async () => {
-      expect((await reservar({ franjaId: randomUUID(), modalidad: 'VIRTUAL' })).status).toBe(404);
+      const respuesta = await reservar({ franjaId: randomUUID(), modalidad: 'VIRTUAL' });
+
+      expect(respuesta.status).toBe(422);
+      expect(respuesta.body).toMatchObject({ type: problema('franja-no-encontrada'), status: 422 });
     });
 
     it('a franja of the other modalidad', async () => {
       const franjaId = await franjas.crear({ modalidad: 'PRESENCIAL' });
 
-      expect((await reservar({ franjaId, modalidad: 'VIRTUAL' })).status).toBe(422);
+      const respuesta = await reservar({ franjaId, modalidad: 'VIRTUAL' });
+
+      expect(respuesta.status).toBe(422);
+      expect(respuesta.body).toMatchObject({ type: problema('modalidad-distinta'), status: 422 });
       expect(await citasDe(franjaId)).toEqual([]);
     });
 
@@ -207,7 +250,10 @@ describe('reserva de una franja (e2e)', () => {
         terminaEn: new Date(iniciaEn.getTime() + 30 * 60_000),
       });
 
-      expect((await reservar({ franjaId, modalidad: 'VIRTUAL' })).status).toBe(422);
+      const respuesta = await reservar({ franjaId, modalidad: 'VIRTUAL' });
+
+      expect(respuesta.status).toBe(422);
+      expect(respuesta.body).toMatchObject({ type: problema('franja-iniciada'), status: 422 });
       expect(await citasDe(franjaId)).toEqual([]);
     });
 
@@ -223,9 +269,13 @@ describe('reserva de una franja (e2e)', () => {
     it('a caller who is not a patient', async () => {
       const franjaId = await franjas.crear();
 
-      expect(
-        (await reservar({ franjaId, modalidad: 'VIRTUAL' }, { correo: PROFESIONAL.correo })).status,
-      ).toBe(403);
+      const respuesta = await reservar(
+        { franjaId, modalidad: 'VIRTUAL' },
+        { correo: PROFESIONAL.correo },
+      );
+
+      expect(respuesta.status).toBe(403);
+      expect(respuesta.body).toMatchObject({ type: problema('solo-pacientes'), status: 403 });
       expect(await citasDe(franjaId)).toEqual([]);
     });
   });
