@@ -1,18 +1,19 @@
-import { BadRequestException, Body, Controller, Get, Headers, Post } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpStatus, Post, Res } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiHeader,
-  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { z } from 'zod';
+import { API_PREFIX } from '../app.setup';
 import { Modalidad } from '../generated/prisma/enums';
 import { UsuarioActual, type UsuarioAutenticado } from '../identidad';
 import { ProblemaHttp } from '../problemas';
@@ -54,35 +55,63 @@ export class CitasController {
     summary: 'Reserva una franja para el paciente que llama',
     description:
       'La virtual queda PENDIENTE_PAGO con la franja bloqueada 15 min y devuelve el enlace de ' +
-      'pago; la presencial queda CONFIRMADA. Repetir la solicitud con la misma ' +
-      `${CABECERA_IDEMPOTENCIA} devuelve la misma cita.`,
+      'pago; la presencial queda CONFIRMADA. Crea la cita con 201 y su Location; repetir la ' +
+      `solicitud con la misma ${CABECERA_IDEMPOTENCIA} y el mismo cuerpo responde 200 con la ` +
+      'misma cita.',
   })
   @ApiHeader({
     name: CABECERA_IDEMPOTENCIA,
     required: true,
     description: 'UUID que el cliente genera una vez por intento de reserva',
   })
-  @ApiCreatedResponse({ standardSchema: reservaSchema })
+  @ApiCreatedResponse({
+    description: 'Cita creada; la cabecera Location apunta a ella',
+    standardSchema: reservaSchema,
+    headers: {
+      Location: {
+        description: 'Ruta de la cita creada',
+        schema: { type: 'string', example: `/${API_PREFIX}/citas/{id}` },
+      },
+    },
+  })
+  @ApiOkResponse({
+    description: 'Repetición con la misma clave y el mismo cuerpo: la misma cita, sin crear otra',
+    standardSchema: reservaSchema,
+  })
   @ApiBadRequestResponse({ description: 'Falta la cabecera o el cuerpo no es válido' })
   @ApiForbiddenResponse({ description: 'Quien llama no es un paciente' })
-  @ApiNotFoundResponse({ description: 'La franja no existe' })
   @ApiConflictResponse({ description: 'La franja ya está tomada' })
   @ApiUnprocessableEntityResponse({
-    description: 'La franja ya empezó, es de otra modalidad o la clave se usó para otra solicitud',
+    description:
+      'La franja no existe, ya empezó o es de otra modalidad, o la clave se usó para otra solicitud',
   })
   @ApiServiceUnavailableResponse({
     description: 'La pasarela no respondió: la cita quedó CANCELADA y la franja libre',
   })
-  reservar(
+  async reservar(
     @UsuarioActual() usuario: UsuarioAutenticado,
     @Headers(CABECERA_IDEMPOTENCIA) clave: string | undefined,
     @Body({ schema: reservarSchema }) cuerpo: z.infer<typeof reservarSchema>,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<Reserva> {
     const pacienteId = pacienteDe(usuario);
     const claveIdempotencia = claveIdempotenciaSchema.safeParse(clave);
     if (!claveIdempotencia.success) {
-      throw new BadRequestException(`La cabecera ${CABECERA_IDEMPOTENCIA} debe ser un UUID`);
+      throw new ProblemaHttp(
+        'solicitud-invalida',
+        `La cabecera ${CABECERA_IDEMPOTENCIA} debe ser un UUID`,
+        [{ campo: CABECERA_IDEMPOTENCIA, mensaje: 'debe ser un UUID' }],
+      );
     }
-    return this.citas.reservar(pacienteId, claveIdempotencia.data, cuerpo);
+    const { reserva, creada } = await this.citas.reservar(
+      pacienteId,
+      claveIdempotencia.data,
+      cuerpo,
+    );
+    res.status(creada ? HttpStatus.CREATED : HttpStatus.OK);
+    if (creada) {
+      res.location(`/${API_PREFIX}/citas/${reserva.id}`);
+    }
+    return reserva;
   }
 }
