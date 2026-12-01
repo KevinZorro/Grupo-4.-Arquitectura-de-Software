@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { CitasController } from './citas.controller';
 import { CitasService } from './citas.service';
+import { DisponibilidadController } from './disponibilidad.controller';
+import { DisponibilidadService } from './disponibilidad.service';
 import { EstadoCitasService } from './estado-citas.service';
-import { FranjasController } from './franjas.controller';
-import { FranjasService } from './franjas.service';
 import { VencimientoRetencionesService } from './vencimiento-retenciones.service';
 
 /**
@@ -15,8 +15,13 @@ import { VencimientoRetencionesService } from './vencimiento-retenciones.service
  * module (see puertos.ts).
  */
 @Module({
-  controllers: [FranjasController, CitasController],
-  providers: [FranjasService, CitasService, EstadoCitasService, VencimientoRetencionesService],
+  controllers: [DisponibilidadController, CitasController],
+  providers: [
+    DisponibilidadService,
+    CitasService,
+    EstadoCitasService,
+    VencimientoRetencionesService,
+  ],
   exports: [EstadoCitasService, VencimientoRetencionesService],
 })
 export class AgendaModule {}

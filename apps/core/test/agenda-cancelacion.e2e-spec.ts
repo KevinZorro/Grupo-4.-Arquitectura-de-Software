@@ -43,11 +43,11 @@ describe('cancelación de una cita por el paciente (e2e)', () => {
 
   const franjasLibres = async (): Promise<string[]> => {
     const { body } = await request(app.getHttpServer())
-      .get('/api/v1/franjas')
+      .get('/api/v1/disponibilidad')
       .query({ fecha: franjas.fecha })
       .set(CABECERA_USUARIO_DEV, ANA.correo)
       .expect(200);
-    return (body as { id: string }[]).map((franja) => franja.id);
+    return (body.franjas as { id: string }[]).map((franja) => franja.id);
   };
 
   const eventosDeCancelacion = () =>
