@@ -4,6 +4,7 @@ import { Prisma } from '../generated/prisma/client';
 import { EstadoCita, type Modalidad } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProblemaHttp } from '../problemas';
+import { citaDelPaciente } from './cita-del-paciente';
 import { EstadoCitasService } from './estado-citas.service';
 import { INICIADOR_PAGO, PagoSinPasarela, type IniciadorPago } from './puertos';
 import { aVistaCita, SELECCION_CITA, type VistaCita } from './vista-cita';
@@ -31,6 +32,12 @@ export type Reserva = z.infer<typeof reservaSchema>;
 /** `creada` is false when the same Idempotency-Key already had a cita: the answer is a 200. */
 export interface ResultadoReserva {
   reserva: Reserva;
+  creada: boolean;
+}
+
+/** The cita after the cancellation, and whether this request is the one that cancelled it. */
+export interface Cancelacion {
+  cita: VistaCita;
   creada: boolean;
 }
 
@@ -76,6 +83,34 @@ export class CitasService {
       orderBy: [{ franja: { iniciaEn: 'desc' } }, { creadoEn: 'desc' }],
     });
     return citas.map(aVistaCita);
+  }
+
+  /**
+   * The patient cancels a cita of their own (FIN-6). Idempotent by state: a cita that is already
+   * CANCELADA, for any reason, is answered as it is (creada: false) and publishes nothing more.
+   */
+  async cancelarPorPaciente(
+    pacienteId: string | null,
+    idCita: string,
+    ahora = new Date(),
+  ): Promise<Cancelacion> {
+    const cita = await citaDelPaciente(this.prisma, pacienteId, idCita, SELECCION_CITA);
+    if (cita.estado === EstadoCita.CANCELADA) {
+      return { cita: aVistaCita(cita), creada: false };
+    }
+    // Una cita que ya empezó no libera nada: la franja no la puede usar otro paciente.
+    if (cita.franja.iniciaEn <= ahora) {
+      throw new ProblemaHttp('cita-no-cancelable', 'La franja de la cita ya empezó.');
+    }
+    const creada = await this.prisma.$transaction((tx) =>
+      this.estados.cancelarPorPaciente(tx, idCita),
+    );
+    // Read again: if another request cancelled it first, this one answers what that one stored.
+    const cancelada = await this.prisma.cita.findUniqueOrThrow({
+      where: { id: idCita },
+      select: SELECCION_CITA,
+    });
+    return { cita: aVistaCita(cancelada), creada };
   }
 
   /**
