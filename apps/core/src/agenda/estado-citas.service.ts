@@ -61,6 +61,36 @@ export class EstadoCitasService {
     return this.cancelar(tx, idCita, 'BLOQUEO_VENCIDO');
   }
 
+  /**
+   * The patient cancels (FIN-6): from PENDIENTE_PAGO or CONFIRMADA, unlike the cancellations above,
+   * which only leave PENDIENTE_PAGO. Answers false and queues nothing when the cita was already
+   * CANCELADA, so two cancellations at once publish a single CitaCancelada.
+   */
+  async cancelarPorPaciente(tx: Prisma.TransactionClient, idCita: string): Promise<boolean> {
+    const cita = await tx.cita.findUnique({ where: { id: idCita }, select: { pacienteId: true } });
+    if (!cita) {
+      throw new CitaInexistenteError(idCita);
+    }
+    const motivo = 'CANCELADA_POR_PACIENTE';
+    const { count } = await tx.cita.updateMany({
+      where: { id: idCita, estado: { in: [EstadoCita.PENDIENTE_PAGO, EstadoCita.CONFIRMADA] } },
+      data: {
+        estado: EstadoCita.CANCELADA,
+        motivoCancelacion: motivo,
+        canceladaEn: new Date(),
+        bloqueoVenceEn: null,
+      },
+    });
+    if (count === 0) {
+      return false;
+    }
+    await this.bandeja.encolar(tx, {
+      clave: 'cita.cancelada',
+      datos: { idCita, idPaciente: cita.pacienteId, motivo },
+    });
+    return true;
+  }
+
   private cancelar(
     tx: Prisma.TransactionClient,
     idCita: string,
