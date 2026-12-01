@@ -14,8 +14,8 @@ PAG-3,22,PAG-3 Webhook de pago firmado e idempotente,Angel Montañez,2026-10-28,
 MSG-1,23,MSG-1 Adaptador de mensajería mínimo con aviso de confirmación,Nefer Rojas,2026-10-28,Vencida,,34,2
 VID-1,24,VID-1 Adaptador de video mínimo con sala simulada y SalaCreada,Javier Rincón,2026-10-28,Cerrada tarde,2026-11-02,5,2
 AGE-8,25,"AGE-8 Pantallas del paciente para buscar, reservar y ver sus citas",Juan Camilo Uribe,2026-10-28,Vencida,,34,3
-DEM-1,26,DEM-1 Diapositivas y guion de la demo del avance,Juan Camilo Uribe,2026-10-29,Vencida,,33,1
-INT-1,27,INT-1 Integración del flujo completo y operación de la demo,Kevin Zorro,2026-10-29,Vencida,,33,2
+DEM-1,26,DEM-1 Diapositivas y guion de la demo del avance,Juan Camilo Uribe,2026-10-29,Descartada,2026-12-01,0,1
+INT-1,27,INT-1 Integración del flujo completo y operación de la demo,Kevin Zorro,2026-10-29,Descartada,2026-12-01,0,2
 FIN-1,66,FIN-1 Contrato OpenAPI 3.1 de las operaciones del paciente,Kevin Zorro,2026-12-01,A tiempo,2026-11-30,0,3
 FIN-2,67,FIN-2 GET /disponibilidad calculada y paginada con cursor,Wilhen Gutiérrez,2026-12-04,Pendiente,,0,4
 FIN-3,68,"FIN-3 POST /citas conectado a pagos, con 201 o 200 y los errores del contrato",Angel Montañez,2026-12-04,A tiempo,2026-12-01,0,5

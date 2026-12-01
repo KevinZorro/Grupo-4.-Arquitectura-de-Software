@@ -1,6 +1,6 @@
 # Matriz de cumplimiento de fechas límite
 
-Generada el 2026-12-01 12:14:51 (America/Bogota). Una tarea cuenta a tiempo si su issue se cierra a más tardar el día de su fecha límite.
+Generada el 2026-12-01 12:15:49 (America/Bogota). Una tarea cuenta a tiempo si su issue se cierra a más tardar el día de su fecha límite.
 
 ## Resumen por persona
 
@@ -10,8 +10,8 @@ Generada el 2026-12-01 12:14:51 (America/Bogota). Una tarea cuenta a tiempo si s
 | Angel Montañez | 4 | 1 | 1 | 2 | 0 | 12 | 7 |
 | Nefer Rojas | 5 | 2 | 1 | 1 | 1 | 17 | 3 |
 | Javier Rincón | 5 | 2 | 1 | 0 | 2 | 12 | 2 |
-| Kevin Zorro | 5 | 4 | 0 | 1 | 0 | 16 | 2 |
-| Juan Camilo Uribe | 5 | 2 | 0 | 3 | 0 | 15 | 7 |
+| Kevin Zorro | 4 | 4 | 0 | 0 | 0 | 14 | 0 |
+| Juan Camilo Uribe | 4 | 2 | 0 | 2 | 0 | 14 | 6 |
 
 ## Detalle por tarea
 
@@ -32,8 +32,8 @@ Generada el 2026-12-01 12:14:51 (America/Bogota). Una tarea cuenta a tiempo si s
 | MSG-1 | [#23](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/23) | Nefer Rojas | 2026-10-28 | Vencida | — | 34 | 2 |
 | VID-1 | [#24](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/24) | Javier Rincón | 2026-10-28 | Cerrada tarde | 2026-11-02 | 5 | 2 |
 | AGE-8 | [#25](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/25) | Juan Camilo Uribe | 2026-10-28 | Vencida | — | 34 | 3 |
-| DEM-1 | [#26](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/26) | Juan Camilo Uribe | 2026-10-29 | Vencida | — | 33 | 1 |
-| INT-1 | [#27](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/27) | Kevin Zorro | 2026-10-29 | Vencida | — | 33 | 2 |
+| DEM-1 | [#26](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/26) | Juan Camilo Uribe | 2026-10-29 | Descartada | 2026-12-01 | 0 | 1 |
+| INT-1 | [#27](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/27) | Kevin Zorro | 2026-10-29 | Descartada | 2026-12-01 | 0 | 2 |
 | FIN-1 | [#66](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/66) | Kevin Zorro | 2026-12-01 | A tiempo | 2026-11-30 | 0 | 3 |
 | FIN-2 | [#67](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/67) | Wilhen Gutiérrez | 2026-12-04 | Pendiente | — | 0 | 4 |
 | FIN-3 | [#68](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/68) | Angel Montañez | 2026-12-04 | A tiempo | 2026-12-01 | 0 | 5 |
