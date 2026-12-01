@@ -219,6 +219,11 @@ paths:
         - Si dos peticiones iguales llegan a la vez, la base de datos deja pasar una (201) y la otra recibe la
           misma cita (200).
         - La misma clave con otra franja u otra modalidad recibe **422** `clave-reutilizada`.
+        - **Si el portal perdió la clave** (por ejemplo, el paciente borró el almacenamiento del navegador), no puede
+          recuperar el enlace de pago: una clave nueva sobre la misma franja recibe **409** `franja-tomada` mientras
+          la cita propia siga retenida o confirmada, porque la franja es una sola. El paciente ve esa cita con
+          `GET /citas/mias` y puede esperar a `bloqueoVenceEn` para volver a reservar, o cancelarla con
+          `POST /citas/{idCita}/cancelacion` y reservar de nuevo con una clave nueva.
 
         ### Si la pasarela no responde
         El núcleo espera a la pasarela a lo sumo 5 segundos (supuesto A-02). ADR-000 deja el pago fuera de la
@@ -295,7 +300,9 @@ paths:
         '403':
           $ref: '#/components/responses/SoloPacientes'
         '409':
-          description: La franja ya está tomada por otra cita viva (RN-1).
+          description: |
+            La franja ya está tomada por otra cita viva (RN-1). La cita viva puede ser de otro paciente o del mismo
+            paciente reservada con otra clave: la respuesta no lo distingue. En ese caso, vea `GET /citas/mias`.
           content:
             application/problem+json:
               schema:
