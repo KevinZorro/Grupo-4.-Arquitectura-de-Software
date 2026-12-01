@@ -1,12 +1,12 @@
 # Matriz de cumplimiento de fechas límite
 
-Generada el 2026-12-01 12:16:49 (America/Bogota). Una tarea cuenta a tiempo si su issue se cierra a más tardar el día de su fecha límite.
+Generada el 2026-12-01 13:07:43 (America/Bogota). Una tarea cuenta a tiempo si su issue se cierra a más tardar el día de su fecha límite.
 
 ## Resumen por persona
 
 | Responsable | Tareas | A tiempo | Cerradas tarde | Vencidas | Pendientes | Horas | Horas en riesgo |
 |---|---|---|---|---|---|---|---|
-| Wilhen Gutiérrez | 5 | 0 | 3 | 0 | 2 | 13 | 7 |
+| Wilhen Gutiérrez | 5 | 1 | 3 | 0 | 1 | 13 | 7 |
 | Angel Montañez | 2 | 1 | 1 | 0 | 0 | 7 | 2 |
 | Nefer Rojas | 4 | 2 | 1 | 0 | 1 | 15 | 1 |
 | Javier Rincón | 5 | 2 | 1 | 0 | 2 | 12 | 2 |
@@ -35,7 +35,7 @@ Generada el 2026-12-01 12:16:49 (America/Bogota). Una tarea cuenta a tiempo si s
 | DEM-1 | [#26](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/26) | Juan Camilo Uribe | 2026-10-29 | Descartada | 2026-12-01 | 0 | 1 |
 | INT-1 | [#27](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/27) | Kevin Zorro | 2026-10-29 | Descartada | 2026-12-01 | 0 | 2 |
 | FIN-1 | [#66](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/66) | Kevin Zorro | 2026-12-01 | A tiempo | 2026-11-30 | 0 | 3 |
-| FIN-2 | [#67](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/67) | Wilhen Gutiérrez | 2026-12-04 | Pendiente | — | 0 | 4 |
+| FIN-2 | [#67](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/67) | Wilhen Gutiérrez | 2026-12-04 | A tiempo | 2026-12-01 | 0 | 4 |
 | FIN-3 | [#68](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/68) | Angel Montañez | 2026-12-04 | A tiempo | 2026-12-01 | 0 | 5 |
 | FIN-4 | [#69](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/69) | Javier Rincón | 2026-12-04 | Pendiente | — | 0 | 4 |
 | FIN-5 | [#70](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/70) | Juan Camilo Uribe | 2026-12-04 | A tiempo | 2026-11-30 | 0 | 5 |
