@@ -1,6 +1,6 @@
 # Matriz de cumplimiento de fechas límite
 
-Generada el 2026-11-30 23:14:18 (America/Bogota). Una tarea cuenta a tiempo si su issue se cierra a más tardar el día de su fecha límite.
+Generada el 2026-11-30 23:15:30 (America/Bogota). Una tarea cuenta a tiempo si su issue se cierra a más tardar el día de su fecha límite.
 
 ## Resumen por persona
 
@@ -11,7 +11,7 @@ Generada el 2026-11-30 23:14:18 (America/Bogota). Una tarea cuenta a tiempo si s
 | Nefer Rojas | 5 | 1 | 1 | 1 | 2 | 17 | 3 |
 | Javier Rincón | 5 | 2 | 1 | 0 | 2 | 12 | 2 |
 | Kevin Zorro | 5 | 4 | 0 | 1 | 0 | 16 | 2 |
-| Juan Camilo Uribe | 5 | 1 | 0 | 3 | 1 | 15 | 7 |
+| Juan Camilo Uribe | 5 | 2 | 0 | 3 | 0 | 15 | 7 |
 
 ## Detalle por tarea
 
@@ -41,7 +41,7 @@ Generada el 2026-11-30 23:14:18 (America/Bogota). Una tarea cuenta a tiempo si s
 | FIN-5 | [#70](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/70) | Juan Camilo Uribe | 2026-12-04 | A tiempo | 2026-11-30 | 0 | 5 |
 | FIN-6 | [#71](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/71) | Nefer Rojas | 2026-12-04 | Pendiente | — | 0 | 4 |
 | FIN-7 | [#72](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/72) | Kevin Zorro | 2026-12-01 | A tiempo | 2026-11-30 | 0 | 4 |
-| FIN-8 | [#73](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/73) | Juan Camilo Uribe | 2026-12-02 | Pendiente | — | 0 | 3 |
+| FIN-8 | [#73](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/73) | Juan Camilo Uribe | 2026-12-02 | A tiempo | 2026-11-30 | 0 | 3 |
 | FIN-9 | [#74](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/74) | Kevin Zorro | 2026-12-04 | A tiempo | 2026-11-30 | 0 | 2 |
 | FIN-10 | [#75](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/75) | Nefer Rojas | 2026-12-05 | Pendiente | — | 0 | 6 |
 | FIN-11 | [#76](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/76) | Wilhen Gutiérrez | 2026-12-06 | Pendiente | — | 0 | 2 |
