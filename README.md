@@ -21,6 +21,7 @@ Nefer Sneyder Rojas Porras · Kevin David Zorro Hernández · Juan Camilo Uribe 
 | `docs/plan-de-trabajo.md` · `docs/img/cronograma.png` | Plan de trabajo: RF y RNF detallados, tamaño y estimación, capacidad del equipo, cronograma del semestre y reparto por persona del avance del 30 de octubre | Kevin Zorro |
 | `docs/reunion-de-arranque.md` | Lo que se aprueba en la reunión de arranque del sprint 1: decisiones técnicas, contratos y reparto | Kevin Zorro |
 | `docs/openapi.yaml` | Examen final: contrato OpenAPI 3.1 de las cinco operaciones del paciente (disponibilidad, reserva idempotente, consulta, mis citas y cancelación), con las reglas de negocio RN-1 y RN-2 | Kevin Zorro |
+| `docs/img/contrato-swagger-editor.png` | Examen final: captura del contrato OpenAPI 3.1 validado y renderizado en Swagger Editor, con las cinco operaciones agrupadas en disponibilidad y citas | Javier Rincón |
 | `docs/cierre.md` | Examen final: el ADR que cambiaríamos (ADR-001) y el atajo que tomamos, con la señal para arreglarlo | Kevin Zorro |
 | `docs/prueba-contrato.md` | Examen final: prueba del contrato con un agente que solo vio el YAML, sus supuestos y los tres cambios que hicimos | Juan Camilo Uribe |
 | `packages/eventos/README.md` | Uso del paquete de eventos: contratos, topología de colas, publicador y consumidor idempotente, con ejemplos para los adaptadores | Nefer Rojas |
