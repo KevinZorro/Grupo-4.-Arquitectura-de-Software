@@ -86,6 +86,40 @@ en el historial.
 | Javier Rincón | Vista de contenedores con el adaptador del modelo y el camino de EC-01 |
 | Wilhen Gutiérrez | README del escenario y revisión cruzada |
 
+## Examen final: el contrato del flujo principal
+
+**Video** (máximo 8 minutos, YouTube oculto): <https://youtu.be/aUH97YPeOXM>
+
+**Qué se entrega.**
+
+| Archivo | Contenido |
+|---|---|
+| `docs/openapi.yaml` | Contrato OpenAPI 3.1 del flujo "agendar una cita virtual con cobro del copago": cinco operaciones del paciente (`GET /disponibilidad`, `POST /citas`, `GET /citas/mias`, `GET /citas/{idCita}` y `POST /citas/{idCita}/cancelacion`), con sus errores en Problem Details |
+| `docs/img/contrato-swagger-editor.png` | Captura del contrato validado y dibujado en editor.swagger.io |
+| `docs/prueba-contrato.md` | La tarea de Ana, la respuesta completa del agente que solo vio el YAML y la tabla con los tres cambios al contrato |
+| `docs/cierre.md` | El ADR que cambiaríamos (ADR-001) y el atajo que queda (vencer la retención sin consultar a la pasarela), con su señal |
+
+**Dónde está cada criterio.**
+
+- **Recurso que no es una tabla:** `GET /disponibilidad` (las franjas libres se calculan, no se guardan) y `GET /citas/mias` (vista del paciente). La cancelación (`POST /citas/{idCita}/cancelacion`) es un hecho del negocio.
+- **Petición repetida:** `POST /citas` con `Idempotency-Key`; la misma clave con el mismo cuerpo responde 200 con la cita que ya existe y no crea otro cobro. La cancelación es idempotente por estado (201 la primera vez, 200 después).
+- **Reglas de negocio:** RN-1 (retención de 15 minutos para pagar, en `POST /citas`) y RN-2 (una cita solo existe para su paciente: una ajena responde 404, en `GET /citas/{idCita}` y en la cancelación).
+- **Prueba del contrato:** tres suposiciones del agente, cada una con su commit de cambio en el YAML (`docs/prueba-contrato.md`).
+
+El contrato se valida en cada PR con `npm run lint:contrato` (Redocly, `.github/workflows/contrato.yml`). Además de
+lo que pide la guía, cada operación quedó implementada en `apps/core` con sus pruebas e2e.
+
+**Quién hizo qué.**
+
+| Persona | Hizo |
+|---|---|
+| Kevin Zorro | Contrato `docs/openapi.yaml` (FIN-1), errores en Problem Details y ayudante de RN-2 (FIN-7), `docs/cierre.md` (FIN-9), video publicado y README de entrega (FIN-11) |
+| Juan Camilo Uribe | Prueba del contrato con un agente nuevo y los tres ajustes al YAML (FIN-8); motivo de cancelación, mis citas y vencimiento de la retención (FIN-5) |
+| Wilhen Gutiérrez | `GET /disponibilidad` paginada con cursor (FIN-2) y revisión del contrato y del cierre |
+| Angel Montañez | `POST /citas` conectado a pagos, con 201, 200 y los errores del contrato (FIN-3) |
+| Javier Rincón | `GET /citas/{idCita}` con RN-2 y validación del contrato (FIN-4); captura en Swagger Editor (FIN-12) |
+| Nefer Rojas | `POST /citas/{idCita}/cancelacion` idempotente (FIN-6) y video (FIN-10) |
+
 ## Cómo ver la vista de contenedores
 
 Abrir <https://structurizr.com/dsl>, pegar el contenido de `docs/contenedores.dsl` y presionar **Render**.
