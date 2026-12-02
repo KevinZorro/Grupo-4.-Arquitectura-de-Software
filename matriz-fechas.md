@@ -1,12 +1,12 @@
 # Matriz de cumplimiento de fechas límite
 
-Generada el 2026-12-01 20:17:43 (America/Bogota). Una tarea cuenta a tiempo si su issue se cierra a más tardar el día de su fecha límite.
+Generada el 2026-12-02 17:35:21 (America/Bogota). Una tarea cuenta a tiempo si su issue se cierra a más tardar el día de su fecha límite.
 
 ## Resumen por persona
 
 | Responsable | Tareas | A tiempo | Cerradas tarde | Vencidas | Pendientes | Horas | Horas en riesgo |
 |---|---|---|---|---|---|---|---|
-| Wilhen Gutiérrez | 5 | 1 | 3 | 0 | 1 | 13 | 7 |
+| Wilhen Gutiérrez | 5 | 2 | 3 | 0 | 0 | 13 | 7 |
 | Angel Montañez | 2 | 1 | 1 | 0 | 0 | 7 | 2 |
 | Nefer Rojas | 4 | 2 | 1 | 0 | 1 | 15 | 1 |
 | Javier Rincón | 5 | 4 | 1 | 0 | 0 | 12 | 2 |
@@ -44,5 +44,5 @@ Generada el 2026-12-01 20:17:43 (America/Bogota). Una tarea cuenta a tiempo si s
 | FIN-8 | [#73](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/73) | Juan Camilo Uribe | 2026-12-02 | A tiempo | 2026-11-30 | 0 | 3 |
 | FIN-9 | [#74](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/74) | Kevin Zorro | 2026-12-04 | A tiempo | 2026-11-30 | 0 | 2 |
 | FIN-10 | [#75](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/75) | Nefer Rojas | 2026-12-05 | Pendiente | — | 0 | 6 |
-| FIN-11 | [#76](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/76) | Wilhen Gutiérrez | 2026-12-06 | Pendiente | — | 0 | 2 |
+| FIN-11 | [#76](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/76) | Wilhen Gutiérrez | 2026-12-06 | A tiempo | 2026-12-02 | 0 | 2 |
 | FIN-12 | [#77](https://github.com/KevinZorro/Grupo-4.-Arquitectura-de-Software/issues/77) | Javier Rincón | 2026-12-04 | A tiempo | 2026-12-01 | 0 | 1 |
